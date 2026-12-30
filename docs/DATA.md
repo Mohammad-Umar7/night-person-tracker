@@ -36,6 +36,15 @@ tracking, never for training. MOT17-04 is filmed by a fixed camera. Both scenes 
 python scripts/fetch_data.py mot         # about 0.35 GB
 ```
 
+## ARID
+
+Short clips of people walking, running, sitting and standing in real darkness, used to check motion
+recognition. From [ARID](https://xuyu0010.github.io/arid.html) by Xu et al., licensed CC BY 4.0.
+
+```
+python scripts/fetch_data.py actions     # about 1.1 GB, four of the eleven actions
+```
+
 ## Certificate errors
 
 If antivirus software scans HTTPS traffic, Python may report `CERTIFICATE_VERIFY_FAILED`.
