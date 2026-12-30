@@ -98,3 +98,21 @@ Checked on 84 walking and running clips from the ARID training part. Fixed speed
 up-and-down bobbing (0.67) and median speed (0.66), where 0.5 is random. Many people run towards the
 camera or on the spot, so their boxes barely move. This needs a model that looks at the person, not
 only at the box.
+
+ARID's "Sit" and "Stand" clips show sitting down and getting up, so a network trained on them
+recognises those movements, not someone who stays seated or still.
+
+## 6. A larger model
+
+YOLO26l with the signed map, 640 px, batch 8, 12 passes. Same validation scenes as experiments 1 to 3.
+
+| Model | Best pass | AP50 | AP50-95 |
+|---|---|---|---|
+| YOLO26s | 12 | 92.1% | 47.5% |
+| YOLO26l | 9 | 92.5% | 48.0% |
+
+A small gain. The large model peaked at pass 9 and then slipped, a sign that 16 training scenes are
+few for a model this size.
+
+Measured on this laptop (RTX 4070 Laptop, 8 GB): YOLO26m at 960 px needs 8.8 GB with batch 6,
+which spills into system memory and takes 62 minutes per pass. It is trained with batch 4 instead.
