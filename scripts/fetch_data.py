@@ -38,7 +38,7 @@ def chunks_for(members, size, tail_start):
 def get(url, start, stop):
     if not hasattr(local, "s"):
         local.s = requests.Session()
-    for attempt in range(6):
+    for attempt in range(20):  # about ten minutes, enough to ride out a wifi drop
         try:
             r = local.s.get(url, headers={"Range": f"bytes={start}-{stop}"}, timeout=120)
             if r.status_code == 206 and len(r.content) == stop - start + 1:
@@ -47,7 +47,7 @@ def get(url, start, stop):
                 raise RuntimeError("Google Drive download quota exceeded, run this again tomorrow")
         except requests.RequestException:
             pass
-        time.sleep(2**attempt)
+        time.sleep(min(2**attempt, 40))
     raise RuntimeError(f"failed at byte {start}")
 
 
