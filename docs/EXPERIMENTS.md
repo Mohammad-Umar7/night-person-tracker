@@ -75,3 +75,13 @@ The clips are 36 from the ARID training part (24 walking or running), so the ARI
 unused for this choice. The varied photos repair almost all of the close-up loss and cost about
 one point on streets. One model cannot be best at both, so two will be trained: one for street
 cameras and one for general use.
+
+On 800 varied photos kept out of training, AP50 is 6.6% for streets only and 75.5% with varied photos.
+
+## 5. Walking or running from boxes alone
+
+Checked on 84 walking and running clips from the ARID training part. Fixed speed limits are right in
+55% of clips, close to guessing. No single box measurement separates the two well: the best are
+up-and-down bobbing (0.67) and median speed (0.66), where 0.5 is random. Many people run towards the
+camera or on the spot, so their boxes barely move. This needs a model that looks at the person, not
+only at the box.
