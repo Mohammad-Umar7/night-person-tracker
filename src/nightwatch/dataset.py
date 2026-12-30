@@ -2,7 +2,7 @@
 import os
 import pathlib
 import xml.etree.ElementTree as ET
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import cv2
 
@@ -36,10 +36,12 @@ def voc_to_yolo(xml_text: str) -> list[tuple[float, float, float, float]]:
     return boxes
 
 
-def _motion_scene(images, max_side: int) -> None:
+def _motion_scene(job) -> None:
     """Save one scene, in order, as four-channel images: photo plus motion."""
     from .motion_input import MotionMap, stack
 
+    images, max_side = job
+    cv2.setNumThreads(1)
     motion = MotionMap()
     for src, dst in images:
         im = cv2.imread(str(src))
@@ -99,13 +101,15 @@ def build(llvip: pathlib.Path, out: pathlib.Path, max_side: int | None = None,
             stats[s]["images"] += 1
             stats[s]["people"] += len(boxes)
             stats[s]["empty"] += not boxes
-    with ThreadPoolExecutor(8) as pool:
-        if motion:
-            scenes = {}
-            for src, dst, _ in jobs:
-                scenes.setdefault((src.parent.name, scene_of(src.stem)), []).append((src, dst))
-            list(pool.map(lambda s: _motion_scene(s, max_side or 640), scenes.values()))
-        else:
+    if motion:
+        scenes = {}
+        for src, dst, _ in jobs:
+            scenes.setdefault((src.parent.name, scene_of(src.stem)), []).append((src, dst))
+        work = sorted(((s, max_side or 640) for s in scenes.values()), key=lambda j: -len(j[0]))
+        with ProcessPoolExecutor(8) as pool:
+            list(pool.map(_motion_scene, work))
+    else:
+        with ThreadPoolExecutor(8) as pool:
             list(pool.map(lambda j: _place(*j), jobs))
     root = out.resolve().as_posix()
     (out / "data.yaml").write_text(
