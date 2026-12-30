@@ -14,7 +14,7 @@ def walk(speed, height=100, seconds=3, fps=25, jitter=0.0):
     return tr
 
 
-@pytest.mark.parametrize("speed,state", [(0.0, STILL), (0.8, WALKING), (2.5, RUNNING)])
+@pytest.mark.parametrize("speed,state", [(0.0, STILL), (0.2, WALKING), (0.8, WALKING), (2.5, RUNNING)])
 @pytest.mark.parametrize("height", [30, 100, 400])
 def test_state_does_not_depend_on_distance(speed, state, height):
     tr = walk(speed, height)
