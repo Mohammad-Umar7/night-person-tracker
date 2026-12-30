@@ -1,0 +1,10 @@
+{
+  "weights": "data/night_s_e12.pt",
+  "part": "test",
+  "clips": 80,
+  "frames": 5894,
+  "mean_brightness": 18.2,
+  "frames_with_person_found": 0.3232,
+  "walk_run_clips": 53,
+  "walk_run_accuracy": 0.5472
+}
