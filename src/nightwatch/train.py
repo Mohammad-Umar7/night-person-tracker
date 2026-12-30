@@ -9,7 +9,8 @@ SETTINGS = {
 }
 
 
-def train(weights, data, epochs=15, imgsz=640, batch=16, workers=4, name="night", device=0, resume=False):
+def train(weights, data, epochs=15, imgsz=640, batch=16, workers=4, name="night", device=0, resume=False,
+          fraction=1.0):
     from ultralytics import YOLO
 
     project = pathlib.Path("runs").resolve()
@@ -17,8 +18,12 @@ def train(weights, data, epochs=15, imgsz=640, batch=16, workers=4, name="night"
         model = YOLO(project / name / "weights" / "last.pt")
         model.train(resume=True)
     else:
-        model = YOLO(weights)
+        model, extra = YOLO(weights), {}
+        if "channels: 4" in pathlib.Path(data).read_text():
+            from .motion_input import MotionTrainer
+
+            extra["trainer"] = MotionTrainer
         model.train(data=str(pathlib.Path(data).resolve()), epochs=epochs, imgsz=imgsz, batch=batch,
                     workers=workers, device=device, project=str(project), name=name, exist_ok=False,
-                    plots=True, **SETTINGS)
+                    plots=True, fraction=fraction, **extra, **SETTINGS)
     return {"best": str(pathlib.Path(model.trainer.best)), "epochs_run": model.trainer.epoch + 1}
