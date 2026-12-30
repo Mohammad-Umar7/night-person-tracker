@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# datasets are licensed separately and must not be redistributed
+data/
+
+# model weights and run outputs
+*.pt
+*.onnx
+*.engine
+runs/
+outputs/
