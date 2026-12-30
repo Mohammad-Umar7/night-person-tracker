@@ -36,6 +36,18 @@ def voc_to_yolo(xml_text: str) -> list[tuple[float, float, float, float]]:
     return boxes
 
 
+def _motion_scene(images, max_side: int) -> None:
+    """Save one scene, in order, as four-channel images: photo plus motion."""
+    from .motion_input import MotionMap, stack
+
+    motion = MotionMap()
+    for src, dst in images:
+        im = cv2.imread(str(src))
+        k = min(max_side / max(im.shape[:2]), 1.0)
+        im = cv2.resize(im, (round(im.shape[1] * k), round(im.shape[0] * k)), interpolation=cv2.INTER_AREA)
+        cv2.imwrite(str(dst.with_suffix(".png")), stack(im, motion(im)), [cv2.IMWRITE_PNG_COMPRESSION, 1])
+
+
 def split_of(source: str, stem: str) -> str:
     if source == "test":
         return "test"
@@ -62,11 +74,13 @@ def _place(src: pathlib.Path, dst: pathlib.Path, max_side: int | None) -> None:
         dst.write_bytes(src.read_bytes())
 
 
-def build(llvip: pathlib.Path, out: pathlib.Path, max_side: int | None = None) -> dict[str, dict[str, int]]:
+def build(llvip: pathlib.Path, out: pathlib.Path, max_side: int | None = None,
+          motion: bool = False) -> dict[str, dict[str, int]]:
     """Create images/ and labels/ for train, val and test, plus data.yaml.
 
     `max_side` shrinks train and val images once, up front, which makes loading much
     faster when training at that size anyway. Test images always stay original.
+    `motion` adds a fourth channel made from earlier frames of the same scene.
     """
     jobs = []
     stats = {s: {"images": 0, "people": 0, "empty": 0} for s in ("train", "val", "test")}
@@ -86,9 +100,16 @@ def build(llvip: pathlib.Path, out: pathlib.Path, max_side: int | None = None) -
             stats[s]["people"] += len(boxes)
             stats[s]["empty"] += not boxes
     with ThreadPoolExecutor(8) as pool:
-        list(pool.map(lambda j: _place(*j), jobs))
+        if motion:
+            scenes = {}
+            for src, dst, _ in jobs:
+                scenes.setdefault((src.parent.name, scene_of(src.stem)), []).append((src, dst))
+            list(pool.map(lambda s: _motion_scene(s, max_side or 640), scenes.values()))
+        else:
+            list(pool.map(lambda j: _place(*j), jobs))
     root = out.resolve().as_posix()
     (out / "data.yaml").write_text(
         f"path: {root}\ntrain: images/train\nval: images/val\ntest: images/test\nnames:\n  0: person\n"
+        + ("channels: 4\n" if motion else "")
     )
     return stats
