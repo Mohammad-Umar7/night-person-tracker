@@ -19,6 +19,8 @@ from remote_zip import RemoteFile, resolve
 IMAGES = "1VTlT3Y7e1h-Zsne4zahjx5q0TK2ClMVv"
 VIDEOS = "1a0zNvj1mBh1v_HFWJ43LFbNEq8YLXB9-"
 MOT17 = "https://motchallenge.net/data/MOT17.zip"
+COCO = "https://s3.amazonaws.com/images.cocodataset.org/zips/train2017.zip"
+COCO_LABELS = "https://s3.amazonaws.com/images.cocodataset.org/annotations/annotations_trainval2017.zip"
 ARID = "1s1fenc8fDEXCIHFDv_eI0Fa42xisff3w"
 CHUNK = 8 << 20
 local = threading.local()
@@ -93,11 +95,28 @@ def fetch(source, wanted, tmp, out, workers):
     print(f"extracted {len(members)} files to {out}", flush=True)
 
 
+def varied(data, count, workers):
+    """COCO photos with people, taken from the front of the archive to keep the download small."""
+    from nightwatch.varied import pick
+
+    labels = data / "coco/instances_train2017.json"
+    if not labels.exists():
+        name = "annotations/instances_train2017.json"
+        fetch(COCO_LABELS, name.__eq__, data / "downloads/coco_labels.part", data / "coco", workers)
+        (data / "coco" / name).replace(labels)
+    with zipfile.ZipFile(RemoteFile(COCO, 8 << 20)) as z:
+        order = [n.split("/")[-1] for n in z.namelist() if n.endswith(".jpg")]
+    chosen = pick(labels, order, count)
+    (data / "coco/chosen.json").write_text(json.dumps(chosen))
+    fetch(COCO, lambda n: n.split("/")[-1] in chosen, data / "downloads/coco.part", data / "coco", workers)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("what", choices=["images", "videos", "mot", "actions"])
+    p.add_argument("what", choices=["images", "videos", "mot", "actions", "varied"])
     p.add_argument("--videos", nargs="*", default=["02", "05", "06"])
     p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--count", type=int, default=8800, help="number of varied photos")
     p.add_argument("--data", type=pathlib.Path, default=pathlib.Path("data"))
     a = p.parse_args()
     if a.what == "images":
@@ -106,6 +125,8 @@ def main():
     elif a.what == "mot":
         keep = ("MOT17/train/MOT17-04-FRCNN/", "MOT17/train/MOT17-10-FRCNN/")
         fetch(MOT17, lambda n: n.startswith(keep), a.data / "downloads/mot.part", a.data, min(a.workers, 4))
+    elif a.what == "varied":
+        varied(a.data, a.count, a.workers)
     elif a.what == "actions":
         keep = tuple(f"clips_v1/{c}/" for c in ("Walk", "Run", "Sit", "Stand"))
         fetch(ARID, lambda n: n.startswith(keep), a.data / "downloads/arid.part", a.data / "arid", a.workers)
