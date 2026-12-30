@@ -5,7 +5,9 @@ chunk, so running the script again continues an interrupted download.
 """
 import argparse
 import json
+import os
 import pathlib
+import subprocess
 import threading
 import time
 import zipfile
@@ -53,7 +55,10 @@ def fetch(file_id, wanted, tmp, out, workers):
     state = tmp.with_suffix(".done.json")
     done = set(json.loads(state.read_text())) if state.exists() and tmp.exists() else set()
     if not tmp.exists():
-        with open(tmp, "wb") as f:
+        tmp.touch()
+        if os.name == "nt":  # otherwise Windows fills gigabytes of gaps with zeros first
+            subprocess.run(["fsutil", "sparse", "setflag", str(tmp)], check=False, capture_output=True)
+        with open(tmp, "r+b") as f:
             f.truncate(remote.size)
     todo, lock, t0, n = sorted(need - done), threading.Lock(), time.time(), 0
     print(f"{len(members)} files, {len(need) * CHUNK / 1e9:.2f} GB, {len(todo)} chunks left", flush=True)
