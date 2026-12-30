@@ -9,16 +9,21 @@ import requests
 URL = "https://drive.usercontent.google.com/download?id={id}&export=download&confirm=t"
 
 
+def resolve(source):
+    return source if source.startswith("https://") else URL.format(id=source)
+
+
 class RemoteFile(io.RawIOBase):
     """Seekable read-only file backed by HTTP range requests."""
 
     def __init__(self, url, block=1 << 20):
         self.s, self.url, self.pos, self.block = requests.Session(), url, 0, block
         self.cache_start, self.cache = 0, b""
-        r = self.s.get(url, headers={"Range": "bytes=0-0"}, timeout=60)
+        r = self.s.get(url, headers={"Range": "bytes=0-0"}, timeout=60, stream=True)
         r.raise_for_status()
         if r.status_code != 206:
-            raise RuntimeError("server ignored the range request")
+            hint = "download quota exceeded, try again tomorrow" if "Quota exceeded" in r.text[:500] else "no range support"
+            raise RuntimeError(f"cannot read the archive: {hint}")
         self.size = int(r.headers["Content-Range"].split("/")[-1])
 
     def seekable(self):
@@ -43,6 +48,8 @@ class RemoteFile(io.RawIOBase):
             stop = min(self.pos + max(n, self.block), self.size) - 1
             r = self.s.get(self.url, headers={"Range": f"bytes={self.pos}-{stop}"}, timeout=300)
             r.raise_for_status()
+            if r.status_code != 206:
+                raise RuntimeError("the server stopped serving this file (possibly a download quota)")
             self.cache_start, self.cache = self.pos, r.content
         i = self.pos - self.cache_start
         self.pos += n
@@ -51,11 +58,11 @@ class RemoteFile(io.RawIOBase):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("file_id")
+    p.add_argument("source", help="Google Drive file id or a direct https URL")
     p.add_argument("--extract", nargs="*", default=[], help="member names to save")
     p.add_argument("--out", type=pathlib.Path, default=pathlib.Path("data/raw"))
     a = p.parse_args()
-    with zipfile.ZipFile(RemoteFile(URL.format(id=a.file_id), 8 << 20)) as z:
+    with zipfile.ZipFile(RemoteFile(resolve(a.source), 8 << 20)) as z:
         if not a.extract:
             for i in z.infolist():
                 print(f"{i.file_size}\t{i.filename}")
