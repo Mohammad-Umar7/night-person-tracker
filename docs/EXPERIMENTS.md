@@ -116,3 +116,32 @@ few for a model this size.
 
 Measured on this laptop (RTX 4070 Laptop, 8 GB): YOLO26m at 960 px needs 8.8 GB with batch 6,
 which spills into system memory and takes 62 minutes per pass. It is trained with batch 4 instead.
+
+## 7. Bigger pictures
+
+YOLO26m with the signed map at 960 px, batch 4, 12 passes. Same validation scenes.
+
+| Model | Picture size | Best pass | AP50 | AP50-95 |
+|---|---|---|---|---|
+| YOLO26s | 640 | 12 | 92.1% | 47.5% |
+| YOLO26l | 640 | 9 | 92.5% | 48.0% |
+| YOLO26m | 960 | 9 | **93.1%** | **48.4%** |
+
+The best so far, with a smaller model than the 640 px runner-up. Passes jump by more than the
+differences in this table, so the ranking of the top two is not certain.
+
+## 8. Recognising actions from the person
+
+R(2+1)D-18 pretrained on Kinetics, trained on 606 ARID training clips and checked on 173 clips from
+recording groups it never saw. Best pass: 67% of clips right over four actions (random is 25%).
+
+| True action | Walking | Running | Sitting down | Standing up |
+|---|---|---|---|---|
+| Walking | 56 | 3 | 0 | 0 |
+| Running | 20 | 23 | 0 | 0 |
+| Sitting down | 0 | 0 | 8 | 32 |
+| Standing up | 1 | 0 | 1 | 29 |
+
+Walking and running are told apart in 77% of those clips. Speed limits on boxes managed 55%, on
+other clips. Nearly half of the runs are still called walking, and sitting down is mostly called
+standing up. The best pass was chosen on these same clips, so the numbers are slightly flattering.
