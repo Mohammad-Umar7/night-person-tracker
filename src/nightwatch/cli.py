@@ -15,7 +15,7 @@ def main(argv=None):
     d.add_argument("--max-side", type=int, help="shrink train and val images for faster training")
 
     x = sub.add_parser("mix", help="add varied, darkened photos of people to the training set")
-    x.add_argument("--night", type=pathlib.Path, default=pathlib.Path("data/motion640"))
+    x.add_argument("--night", type=pathlib.Path, default=pathlib.Path("data/signed640"))
     x.add_argument("--coco", type=pathlib.Path, default=pathlib.Path("data/coco"))
     x.add_argument("--out", type=pathlib.Path, default=pathlib.Path("data/mix640"))
 
