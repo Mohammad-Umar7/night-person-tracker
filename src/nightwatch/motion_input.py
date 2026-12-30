@@ -27,10 +27,12 @@ def median_of(frames: list[np.ndarray]) -> np.ndarray:
 class MotionMap:
     """Turn a sequence of frames from a fixed camera into motion maps."""
 
-    def __init__(self, history=7, gain=160.0, cut=0.35):
+    def __init__(self, history=7, gain=160.0, cut=0.35, every=0.0):
         self.past, self.gain, self.cut = deque(maxlen=history), gain, cut
+        self.every, self.kept_at = every, None
 
-    def __call__(self, frame: np.ndarray) -> np.ndarray:
+    def __call__(self, frame: np.ndarray, time: float = 0.0) -> np.ndarray:
+        """Compare with the past. `every` is the least number of seconds between kept frames."""
         grey = cv2.GaussianBlur(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).astype(np.float32), (0, 0), 1.0)
         # in log space a change counts the same in shadow as under a street light
         log = np.log2(grey + 8)
@@ -43,7 +45,9 @@ class MotionMap:
                 out = np.clip(diff * self.gain, 0, 255).astype(np.uint8)
         else:
             self.past.clear()
-        self.past.append(log)
+        if not self.past or time - self.kept_at >= self.every:
+            self.past.append(log)
+            self.kept_at = time
         return out
 
 

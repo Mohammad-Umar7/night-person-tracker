@@ -44,3 +44,10 @@ def test_brightness_changes_leave_motion_alone():
     im = np.dstack([np.full((16, 16, 3), 80, np.uint8), np.full((16, 16), 50, np.uint8)])
     out = PhotoHSV(0, 0, 0.9).apply_image({"img": im.copy()})["img"]
     assert (out[..., 3] == 50).all() and out[..., 0].mean() != 80
+
+
+def test_video_keeps_one_background_frame_per_second():
+    m = MotionMap(every=1.0)
+    for k in range(75):  # three seconds at 25 frames per second
+        m(scene(), k / 25)
+    assert len(m.past) == 3
