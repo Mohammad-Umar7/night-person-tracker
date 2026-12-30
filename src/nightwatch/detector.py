@@ -8,6 +8,12 @@ from .motion_input import MotionMap, stack
 TRACKER = pathlib.Path(__file__).resolve().parents[2] / "configs" / "tracker.yaml"
 
 
+def trained_size(model) -> int:
+    """Picture size a model was trained on. Other sizes make people look too big or too small to it."""
+    size = model.overrides.get("imgsz", 640)
+    return int(max(size) if isinstance(size, (list, tuple)) else size)
+
+
 def person_class(names: dict[int, str]) -> int:
     """Class index of "person" in both COCO models and our one-class model."""
     for k, v in names.items():
@@ -23,10 +29,11 @@ class Detector:
     frames per second, so the background keeps one frame per second of `time`.
     """
 
-    def __init__(self, weights, imgsz=640, device=0):
+    def __init__(self, weights, imgsz=None, device=0):
         from ultralytics import YOLO
 
-        self.model, self.imgsz, self.device = YOLO(weights), imgsz, device
+        self.model, self.device = YOLO(weights), device
+        self.imgsz = imgsz or trained_size(self.model)
         self.cls = person_class(self.model.names)
         self.uses_motion = self.model.model.model[0].conv.in_channels == 4
         self.style = getattr(self.model.model, "motion", "plain")
