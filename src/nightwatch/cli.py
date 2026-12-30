@@ -59,6 +59,14 @@ def main(argv=None):
     c.add_argument("--image-fps", type=float, default=4.0, help="speed for folders of images")
     c.add_argument("--limit", type=int, default=150, help="most frames to take from each source")
     c.add_argument("--match", default="*.jpg", help="which images to take from a folder")
+
+    m = sub.add_parser("dark-clips", help="check detection and motion on real dark clips (ARID)")
+    m.add_argument("--folder", type=pathlib.Path, default=pathlib.Path("data/arid"))
+    m.add_argument("--weights", default="yolo26s.pt")
+    m.add_argument("--part", choices=["train", "test"], default="test")
+    m.add_argument("--limit", type=int, help="use this many clips, spread evenly")
+    m.add_argument("--tracks", type=pathlib.Path, help="also keep every box, to retune motion later")
+    m.add_argument("--save", type=pathlib.Path, help="write the scores to this JSON file")
     a = p.parse_args(argv)
 
     if a.cmd == "prepare":
@@ -77,6 +85,13 @@ def main(argv=None):
         from .compare import compare
 
         result = compare(a.source, a.before, a.after, a.out, a.conf, a.imgsz, a.image_fps, a.limit, a.match)
+    elif a.cmd == "dark-clips":
+        from .arid import run_split, save, summarise
+
+        clips = run_split(a.folder, a.weights, a.part, ("Walk", "Run", "Sit", "Stand"), limit=a.limit)
+        if a.tracks:
+            save(clips, a.tracks)
+        result = {"weights": a.weights, "part": a.part, **summarise(clips)}
     elif a.cmd == "bench":
         from .benchmark import benchmark
 
