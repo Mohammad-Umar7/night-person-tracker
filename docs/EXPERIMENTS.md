@@ -62,3 +62,16 @@ Motion finds more people but does not make the boxes tighter. Small people are t
 
 COCO photos of people, mostly darkened, mixed into training so the model does not forget
 close-up and indoor views.
+
+8,000 such photos were added to the 10,730 night street photos (signed map, 12 passes).
+
+| Model | Street validation AP50 | AP50-95 | Dark close-up clips: frames with a person found |
+|---|---|---|---|
+| Pretrained | not run | not run | 86% |
+| Streets only | 92.1% | 47.5% | 35% |
+| Streets + varied photos | 91.3% | 46.5% | 82% |
+
+The clips are 36 from the ARID training part (24 walking or running), so the ARID test part stays
+unused for this choice. The varied photos repair almost all of the close-up loss and cost about
+one point on streets. One model cannot be best at both, so two will be trained: one for street
+cameras and one for general use.
