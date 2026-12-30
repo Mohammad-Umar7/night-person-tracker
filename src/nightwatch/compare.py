@@ -4,8 +4,9 @@ import pathlib
 import cv2
 import numpy as np
 
+from .detector import Detector
 from .lowlight import brightness
-from .pipeline import Writer, person_class
+from .pipeline import Writer
 
 GREEN, WHITE, PANEL = (90, 220, 120), (240, 240, 240), (960, 768)
 
@@ -39,34 +40,34 @@ def fit(frame, size):
     return out
 
 
-def panel(model, frame, title, conf, imgsz):
-    r = model.predict(frame, conf=conf, imgsz=imgsz, classes=[person_class(model.names)], verbose=False)[0]
+def panel(model, frame, title, conf, time):
+    boxes, scores = model.predict(frame, time, conf)
     out = frame.copy()
-    for box, c in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist()):
+    for box, c in zip(boxes, scores):
         x1, y1, x2, y2 = (int(v) for v in box)
         cv2.rectangle(out, (x1, y1), (x2, y2), GREEN, 2, cv2.LINE_AA)
         cv2.putText(out, f"{c:.2f}", (x1 + 2, max(y1 - 6, 14)), cv2.FONT_HERSHEY_SIMPLEX, 0.55, GREEN, 1,
                     cv2.LINE_AA)
     head = np.zeros((56, out.shape[1], 3), np.uint8)
-    text = f"{title}: {len(r.boxes)} found"
+    text = f"{title}: {len(boxes)} found"
     cv2.putText(head, text, (16, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.95, WHITE, 2, cv2.LINE_AA)
-    return np.vstack([head, out]), len(r.boxes)
+    return np.vstack([head, out]), len(boxes)
 
 
 def compare(sources, before, after, out, conf=0.4, imgsz=640, fps=4.0, limit=150, match="*.jpg"):
-    from ultralytics import YOLO
-
-    a, b = YOLO(before), YOLO(after)
+    a, b = Detector(before, imgsz), Detector(after, imgsz)
     out, writer, n, light, found = pathlib.Path(out), None, 0, [], [0, 0]
     out.parent.mkdir(parents=True, exist_ok=True)
     if not pathlib.Path(sources[0]).is_dir():
         fps = cv2.VideoCapture(str(sources[0])).get(cv2.CAP_PROP_FPS) or fps
     for source in sources:
+        a.reset(), b.reset()
+        step = 1.0 if pathlib.Path(source).is_dir() else 1 / fps  # LLVIP photos are a second apart
         for frame in frames_of(source, limit, match):
             light.append(brightness(frame))
             frame = fit(frame, PANEL)
-            left, i = panel(a, frame, "Before training", conf, imgsz)
-            right, j = panel(b, frame, "After training", conf, imgsz)
+            left, i = panel(a, frame, "Before training", conf, n * step)
+            right, j = panel(b, frame, "After training", conf, n * step)
             found[0], found[1], n = found[0] + i, found[1] + j, n + 1
             row = np.hstack([left, np.zeros((left.shape[0], 8, 3), np.uint8), right])
             writer = writer or Writer(out, (row.shape[1], row.shape[0]), fps)
