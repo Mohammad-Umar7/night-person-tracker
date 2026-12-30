@@ -2,6 +2,9 @@
 import os
 import pathlib
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+
+import cv2
 
 # Whole scenes are held out, never single frames: neighbouring frames look almost
 # the same, so mixing one scene across splits would inflate the scores.
@@ -39,7 +42,18 @@ def split_of(source: str, stem: str) -> str:
     return "val" if scene_of(stem) in VAL_SCENES else "train"
 
 
-def _link(src: pathlib.Path, dst: pathlib.Path) -> None:
+def _place(src: pathlib.Path, dst: pathlib.Path, max_side: int | None) -> None:
+    """Hard-link the image, or save a copy no larger than `max_side`."""
+    if max_side:
+        im = cv2.imread(str(src))
+        if im is None:
+            raise ValueError(f"cannot read {src}")
+        k = max_side / max(im.shape[:2])
+        if k < 1:
+            size = round(im.shape[1] * k), round(im.shape[0] * k)
+            cv2.imwrite(str(dst), cv2.resize(im, size, interpolation=cv2.INTER_AREA),
+                        [cv2.IMWRITE_JPEG_QUALITY, 95])
+            return
     if dst.exists():
         return
     try:
@@ -48,8 +62,13 @@ def _link(src: pathlib.Path, dst: pathlib.Path) -> None:
         dst.write_bytes(src.read_bytes())
 
 
-def build(llvip: pathlib.Path, out: pathlib.Path) -> dict[str, dict[str, int]]:
-    """Create images/ and labels/ for train, val and test, plus data.yaml."""
+def build(llvip: pathlib.Path, out: pathlib.Path, max_side: int | None = None) -> dict[str, dict[str, int]]:
+    """Create images/ and labels/ for train, val and test, plus data.yaml.
+
+    `max_side` shrinks train and val images once, up front, which makes loading much
+    faster when training at that size anyway. Test images always stay original.
+    """
+    jobs = []
     stats = {s: {"images": 0, "people": 0, "empty": 0} for s in ("train", "val", "test")}
     for s in stats:
         (out / "images" / s).mkdir(parents=True, exist_ok=True)
@@ -60,12 +79,14 @@ def build(llvip: pathlib.Path, out: pathlib.Path) -> dict[str, dict[str, int]]:
             if not xml.exists():
                 raise FileNotFoundError(f"no label for {img.name}")
             boxes, s = voc_to_yolo(xml.read_text(encoding="utf-8")), split_of(source, img.stem)
-            _link(img, out / "images" / s / img.name)
+            jobs.append((img, out / "images" / s / img.name, None if s == "test" else max_side))
             text = "".join(f"0 {a:.6f} {b:.6f} {c:.6f} {d:.6f}\n" for a, b, c, d in boxes)
             (out / "labels" / s / f"{img.stem}.txt").write_text(text)
             stats[s]["images"] += 1
             stats[s]["people"] += len(boxes)
             stats[s]["empty"] += not boxes
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda j: _place(*j), jobs))
     root = out.resolve().as_posix()
     (out / "data.yaml").write_text(
         f"path: {root}\ntrain: images/train\nval: images/val\ntest: images/test\nnames:\n  0: person\n"
