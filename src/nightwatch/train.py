@@ -23,8 +23,24 @@ def trainer_for(channels, teacher_set=None):
     return {"trainer": MotionTrainer}
 
 
+def read_overrides(pairs):
+    """Turn ["close_mosaic=0", "lr0=1e-4"] into settings. Unknown names are refused."""
+    out = {}
+    for pair in pairs:
+        key, _, value = pair.partition("=")
+        if key not in SETTINGS:
+            raise ValueError(f"unknown setting {key!r}, choose from {sorted(SETTINGS)}")
+        old = SETTINGS[key]
+        if isinstance(old, bool):
+            out[key] = {"true": True, "false": False}[value.lower()]
+        else:
+            out[key] = type(old)(value)
+    return out
+
+
 def train(weights, data, epochs=15, imgsz=640, batch=16, workers=4, name="night", device=0, resume=False,
-          fraction=1.0, patience=None, teacher=None, teacher_set=None):
+          fraction=1.0, patience=None, teacher=None, teacher_set=None,
+          overrides=None):
     from ultralytics import YOLO
 
     project = pathlib.Path("runs").resolve()
@@ -33,7 +49,7 @@ def train(weights, data, epochs=15, imgsz=640, batch=16, workers=4, name="night"
         model.train(resume=True, **trainer_for(model.model.model[0].conv.in_channels, teacher_set))
     else:
         model = YOLO(weights)
-        settings = SETTINGS | ({"patience": patience} if patience else {})
+        settings = SETTINGS | ({"patience": patience} if patience else {}) | (overrides or {})
         if teacher:
             settings["distill_model"] = str(pathlib.Path(teacher).resolve())
         channels = 4 if "channels: 4" in pathlib.Path(data).read_text() else 3
