@@ -7,19 +7,10 @@ import time
 
 import cv2
 
+from .detector import Detector
 from .lowlight import TemporalDenoiser, brighten
 from .motion import MotionAnalyzer
 from .render import draw
-
-TRACKER = pathlib.Path(__file__).resolve().parents[2] / "configs" / "tracker.yaml"
-
-
-def person_class(names: dict[int, str]) -> int:
-    """Class index of "person" in both COCO models and our one-class model."""
-    for k, v in names.items():
-        if v == "person":
-            return k
-    raise ValueError("this model cannot detect people")
 
 
 class Writer:
@@ -51,10 +42,7 @@ class Writer:
 
 def run(source, weights, out, start=0.0, seconds=None, imgsz=960, enhance=False, device=0):
     """Track people in `source`; save an annotated video and a JSON log of every box."""
-    from ultralytics import YOLO
-
-    model, out = YOLO(weights), pathlib.Path(out)
-    cls = person_class(model.names)
+    model, out = Detector(weights, imgsz, device), pathlib.Path(out)
     cap = cv2.VideoCapture(str(source))
     if not cap.isOpened():
         raise FileNotFoundError(f"cannot open video {source}")
@@ -68,12 +56,9 @@ def run(source, weights, out, start=0.0, seconds=None, imgsz=960, enhance=False,
             break
         if enhance:
             frame = brighten(denoise(frame))
-        r = model.track(frame, persist=True, tracker=str(TRACKER), classes=[cls], conf=0.08,
-                        imgsz=imgsz, device=device, verbose=False)[0]
-        ids = [] if r.boxes.id is None else r.boxes.id.int().tolist()
-        boxes = r.boxes.xyxy.tolist() if ids else []
+        ids, boxes, scores, _ = model.track(frame, n / fps)
         tracks = motion.update(n / fps, ids, boxes)
-        for i, b, c in zip(ids, boxes, r.boxes.conf.tolist() if ids else []):
+        for i, b, c in zip(ids, boxes, scores):
             log.append({"frame": n, "id": i, "box": [round(v, 1) for v in b], "conf": round(c, 3),
                         "state": tracks[i].state, "speed": round(tracks[i].speed, 2)})
         writer = writer or Writer(out, (frame.shape[1], frame.shape[0]), fps)
