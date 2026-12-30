@@ -108,10 +108,10 @@ class PhotoHSV(RandomHSV):
 
     def apply_image(self, labels, params=None):
         img = labels["img"]
-        if img.shape[-1] != 4:
+        if img.shape[-1] < 4:
             return super().apply_image(labels, params)
         photo = super().apply_image({"img": np.ascontiguousarray(img[..., 2::-1])}, params)["img"]
-        labels["img"] = np.dstack([photo[..., ::-1], img[..., 3]])
+        labels["img"] = np.dstack([photo[..., ::-1], img[..., 3:]])
         return labels
 
 
