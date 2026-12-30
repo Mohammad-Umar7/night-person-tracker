@@ -27,7 +27,7 @@ def evaluate(weights, data, split="test", imgsz=640, batch=16, device=0, workers
     """
     from ultralytics import YOLO
 
-    from .pipeline import person_class
+    from .detector import person_class
 
     model, source = YOLO(weights), split
     if scenes:
