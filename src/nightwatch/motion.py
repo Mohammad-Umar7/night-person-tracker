@@ -1,7 +1,9 @@
 """Describe how each tracked person moves.
 
 Speeds are in body heights per second. A person far away covers fewer pixels but
-is also fewer pixels tall, so this needs no camera calibration.
+is also fewer pixels tall, so this needs no camera calibration. A camera looking
+down makes ground movement look shorter, so the walking threshold is well below a
+real walking speed. It was set on the labelled tracks of MOT17-04.
 """
 from collections import deque
 from dataclasses import dataclass, field
@@ -24,7 +26,7 @@ class Track:
 
 
 class MotionAnalyzer:
-    def __init__(self, window=0.8, walk=0.25, run=1.6, hold=0.4, forget=5.0):
+    def __init__(self, window=0.8, walk=0.12, run=1.6, hold=0.4, forget=5.0):
         self.window, self.walk, self.run = window, walk, run
         self.hold, self.forget = hold, forget
         self.tracks: dict[int, Track] = {}
