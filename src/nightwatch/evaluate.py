@@ -19,7 +19,7 @@ def scene_subset(data, split, scenes):
     return out
 
 
-def evaluate(weights, data, split="test", imgsz=640, batch=16, device=0, workers=4, scenes=None):
+def evaluate(weights, data, split="test", imgsz=None, batch=16, device=0, workers=4, scenes=None):
     """COCO-style scores for the person class only.
 
     A pretrained COCO model also predicts cars, dogs and so on. Those are filtered
@@ -27,9 +27,10 @@ def evaluate(weights, data, split="test", imgsz=640, batch=16, device=0, workers
     """
     from ultralytics import YOLO
 
-    from .detector import person_class
+    from .detector import person_class, trained_size
 
     model, source = YOLO(weights), split
+    imgsz = imgsz or trained_size(model)
     if scenes:
         data, source = scene_subset(data, split, scenes), "test"
     if person_class(model.names) != 0:

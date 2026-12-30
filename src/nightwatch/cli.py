@@ -35,7 +35,7 @@ def main(argv=None):
     t.add_argument("--out", default="outputs/tracked.mp4")
     t.add_argument("--start", type=float, default=0.0, help="second to start from")
     t.add_argument("--seconds", type=float, help="how much to process")
-    t.add_argument("--imgsz", type=int, default=960)
+    t.add_argument("--imgsz", type=int, help="picture size, normally the one the model was trained on")
     t.add_argument("--enhance", action="store_true", help="denoise and brighten first")
     t.add_argument("--device", default="0", help="GPU number, or cpu")
 
@@ -55,7 +55,7 @@ def main(argv=None):
     e.add_argument("--weights", default="yolo26s.pt")
     e.add_argument("--data", type=pathlib.Path, default=pathlib.Path("data/night/data.yaml"))
     e.add_argument("--split", choices=["val", "test"], default="test")
-    e.add_argument("--imgsz", type=int, default=640)
+    e.add_argument("--imgsz", type=int, help="picture size, normally the one the model was trained on")
     e.add_argument("--darkest", action="store_true", help="only the three darkest test scenes")
     e.add_argument("--save", type=pathlib.Path, help="write the scores to this JSON file")
 
@@ -64,7 +64,7 @@ def main(argv=None):
     b.add_argument("--weights", default="yolo26s.pt")
     b.add_argument("--light", type=float, help="simulate darkness: target mean brightness, 0-255")
     b.add_argument("--enhance", action="store_true", help="denoise and brighten first")
-    b.add_argument("--imgsz", type=int, default=960)
+    b.add_argument("--imgsz", type=int, help="picture size, normally the one the model was trained on")
     b.add_argument("--frames", type=int, help="only the first N frames")
     b.add_argument("--save", type=pathlib.Path, help="write the scores to this JSON file")
 
@@ -74,7 +74,7 @@ def main(argv=None):
     c.add_argument("--after", default="runs/night/weights/best.pt")
     c.add_argument("--out", default="outputs/compare.mp4")
     c.add_argument("--conf", type=float, default=0.4)
-    c.add_argument("--imgsz", type=int, default=640)
+    c.add_argument("--imgsz", type=int, help="picture size, normally the one the model was trained on")
     c.add_argument("--image-fps", type=float, default=4.0, help="speed for folders of images")
     c.add_argument("--limit", type=int, default=150, help="most frames to take from each source")
     c.add_argument("--match", default="*.jpg", help="which images to take from a folder")
