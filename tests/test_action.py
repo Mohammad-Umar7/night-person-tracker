@@ -60,3 +60,21 @@ def test_training_and_test_items_have_the_right_shape(tmp_path):
     assert Crops(tmp_path, ["Run_1_1"], True)[0][0].shape == (3, 16, 112, 112)
     x, y = Crops(tmp_path, ["Run_1_1"], False)[0]
     assert x.shape == (3, 3, 16, 112, 112) and y == 1
+
+
+def test_backwards_sitting_down_is_labelled_getting_up(tmp_path):
+    import json
+
+    from nightwatch.train_action import Crops
+
+    clip = np.zeros((32, 128, 128, 3), np.uint8)
+    clip += np.arange(32, dtype=np.uint8)[:, None, None, None] * 6  # brighter over time
+    np.save(tmp_path / "Sit_1_1.npy", clip)
+    (tmp_path / "index.json").write_text(json.dumps({"Sit_1_1": {"action": "Sit", "fps": 15.0, "found": 3}}))
+    data, seen = Crops(tmp_path, ["Sit_1_1"], True), set()
+    for _ in range(40):
+        x, y = data[0]
+        forwards = bool(x[0, -1].mean() > x[0, 0].mean())
+        assert y == (ACTIONS.index("Sit") if forwards else ACTIONS.index("Stand"))
+        seen.add(forwards)
+    assert seen == {True, False}

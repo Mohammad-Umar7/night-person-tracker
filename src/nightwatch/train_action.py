@@ -8,6 +8,9 @@ import torch
 from .action import ACTIONS, FRAMES, RATE, SIZE, STORE, hold_out, network, pick_frames, to_tensor
 
 
+BACKWARDS = {"Walk": "Walk", "Run": "Run", "Sit": "Stand", "Stand": "Sit"}
+
+
 class Crops(torch.utils.data.Dataset):
     """Random second of a clip when training, three evenly spread ones when testing."""
 
@@ -34,6 +37,9 @@ class Crops(torch.utils.data.Dataset):
         part = clip[pick_frames(len(clip), info["fps"], r.uniform(0, room))][:, y:y + SIZE, x:x + SIZE]
         if r.random() < 0.5:
             part = part[:, :, ::-1]
+        if r.random() < 0.3:
+            # played backwards, sitting down looks like getting up: the order of frames must matter
+            part, label = part[::-1], ACTIONS.index(BACKWARDS[info["action"]])
         light = np.clip(part * r.uniform(0.6, 1.4) + r.uniform(-15, 15), 0, 255).astype(np.uint8)
         return to_tensor(light), label
 
