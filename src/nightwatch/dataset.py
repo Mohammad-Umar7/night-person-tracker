@@ -117,3 +117,25 @@ def build(llvip: pathlib.Path, out: pathlib.Path, max_side: int | None = None,
         + (f"channels: 4\nmotion: {motion}\n" if motion else "")
     )
     return stats
+
+
+def make_fold(data, scenes, name) -> pathlib.Path:
+    """Hold out other scenes instead, without copying images.
+
+    Three validation scenes can miss a problem that only some streets have. This writes
+    a dataset file that trains on every other non-test scene and validates on `scenes`.
+    """
+    data = pathlib.Path(data).resolve()
+    images = [f for part in ("train", "val") for f in sorted((data / "images" / part).iterdir())]
+    lists = {"train": [f for f in images if scene_of(f.stem) not in scenes],
+             "val": [f for f in images if scene_of(f.stem) in scenes]}
+    if not lists["train"] or not lists["val"]:
+        raise ValueError(f"scenes {scenes} leave a part empty")
+    for part, files in lists.items():
+        (data / f"{name}_{part}.txt").write_text("".join(f"{f.as_posix()}\n" for f in files))
+    rest = [k for k in (data / "data.yaml").read_text().splitlines()
+            if not k.startswith(("path:", "train:", "val:", "test:"))]
+    out = data / f"{name}.yaml"
+    out.write_text("\n".join([f"train: {(data / f'{name}_train.txt').as_posix()}",
+                              f"val: {(data / f'{name}_val.txt').as_posix()}", *rest]) + "\n")
+    return out
