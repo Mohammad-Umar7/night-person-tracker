@@ -14,6 +14,9 @@ from ultralytics.data.augment import Compose, RandomHSV
 from ultralytics.data.dataset import YOLODataset
 from ultralytics.models.yolo.detect import DetectionTrainer
 
+# value of the fourth channel where nothing moved
+EMPTY = {"plain": 0, "signed": 128}
+
 
 def median_of(frames: list[np.ndarray]) -> np.ndarray:
     """Pixel-wise (upper) median. Swapping whole images is far faster than np.median."""
@@ -24,27 +27,67 @@ def median_of(frames: list[np.ndarray]) -> np.ndarray:
     return a[len(a) // 2]
 
 
-class MotionMap:
-    """Turn a sequence of frames from a fixed camera into motion maps."""
+def _without_glow(diff: np.ndarray, spread=2.0) -> np.ndarray:
+    """Remove wide, smooth changes. Headlights light up a whole road; people have edges."""
+    small = cv2.resize(diff, None, fx=0.125, fy=0.125, interpolation=cv2.INTER_AREA)
+    return diff - cv2.resize(cv2.GaussianBlur(small, (0, 0), spread), diff.shape[::-1])
 
-    def __init__(self, history=7, gain=160.0, cut=0.35, every=0.0):
-        self.past, self.gain, self.cut = deque(maxlen=history), gain, cut
-        self.every, self.kept_at = every, None
+
+def _typical(diff: np.ndarray) -> float:
+    return float(np.median(np.abs(diff[::4, ::4])))
+
+
+def camera_shift(before: np.ndarray, now: np.ndarray) -> tuple[float, float, float]:
+    """How far the picture moved (x, y in pixels) and how sure we are (0 to 1)."""
+    edges = []
+    for im in (before, now):
+        im = cv2.resize(im, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
+        edges.append(np.clip(im - cv2.GaussianBlur(im, (0, 0), 6), -1, 1))
+    window = cv2.createHanningWindow(edges[0].shape[::-1], cv2.CV_32F)
+    (x, y), sure = cv2.phaseCorrelate(edges[0] * window, edges[1] * window)
+    return 2 * x, 2 * y, sure
+
+
+class MotionMap:
+    """Turn a sequence of frames from a fixed camera into motion maps.
+
+    "plain" is the absolute change. "signed" keeps lighter and darker apart, ignores
+    headlight glow, and lines up the past frames when the camera shakes a little.
+    """
+
+    def __init__(self, history=7, every=0.0, style="plain"):
+        self.past, self.every, self.kept_at = deque(maxlen=history), every, None
+        self.style, self.empty = style, EMPTY[style]
+
+    def _line_up(self, log):
+        x, y, sure = camera_shift(self.past[-1], log)
+        if sure < 0.05 or not 0.7 < np.hypot(x, y) < 80:
+            return
+        move = np.float32([[1, 0, x], [0, 1, y]])
+        moved = [cv2.warpAffine(p, move, log.shape[::-1], borderMode=cv2.BORDER_REPLICATE) for p in self.past]
+        if _typical(_without_glow(log - moved[-1])) < _typical(_without_glow(log - self.past[-1])):
+            self.past = deque(moved, maxlen=self.past.maxlen)
 
     def __call__(self, frame: np.ndarray, time: float = 0.0) -> np.ndarray:
         """Compare with the past. `every` is the least number of seconds between kept frames."""
         grey = cv2.GaussianBlur(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).astype(np.float32), (0, 0), 1.0)
         # in log space a change counts the same in shadow as under a street light
         log = np.log2(grey + 8)
-        out = np.zeros(grey.shape, np.uint8)
-        if self.past and self.past[-1].shape == log.shape:
-            diff = cv2.absdiff(log, median_of(self.past))
-            if np.median(diff[::4, ::4]) > self.cut:  # the whole picture changed: the camera moved
-                self.past.clear()
-            else:
-                out = np.clip(diff * self.gain, 0, 255).astype(np.uint8)
-        else:
+        out = np.full(grey.shape, self.empty, np.uint8)
+        if self.past and self.past[-1].shape != log.shape:
             self.past.clear()
+        if self.past:
+            if self.style == "signed":
+                self._line_up(log)
+                diff, limit = _without_glow(log - median_of(self.past)), 0.3
+            else:
+                diff, limit = np.abs(log - median_of(self.past)), 0.35
+            if _typical(diff) > limit:  # the whole picture changed: the camera moved
+                self.past.clear()
+            elif self.style == "signed":
+                out = np.clip(np.rint(128 + diff * 120), 0, 255).astype(np.uint8)
+            else:
+                out = np.clip(diff * 160, 0, 255).astype(np.uint8)
         if not self.past or time - self.kept_at >= self.every:
             self.past.append(log)
             self.kept_at = time
@@ -86,6 +129,10 @@ class MotionDataset(YOLODataset):
 
 
 class MotionTrainer(DetectionTrainer):
+    def set_model_attributes(self):
+        super().set_model_attributes()
+        self.model.motion = self.data.get("motion", "plain")  # saved with the weights
+
     def build_dataset(self, img_path, mode="train", batch=None):
         data = super().build_dataset(img_path, mode, batch)
         data.__class__ = MotionDataset
