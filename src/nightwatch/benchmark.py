@@ -4,18 +4,16 @@ import time
 import cv2
 import numpy as np
 
+from .detector import Detector
 from .lowlight import TemporalDenoiser, brighten, simulate_dark
 from .mot import read_sequence, score
-from .pipeline import TRACKER, person_class
 
 
 def benchmark(folder, weights, light=None, enhance=False, imgsz=960, frames=None, device=0):
-    from ultralytics import YOLO
-
     images, truth, fps = read_sequence(folder)
     images = images[:frames]
-    model, denoise, rng = YOLO(weights), TemporalDenoiser(), np.random.default_rng(0)
-    cls, pred, spent = person_class(model.names), {}, 0.0
+    model, denoise, rng = Detector(weights, imgsz, device), TemporalDenoiser(), np.random.default_rng(0)
+    pred, spent = {}, 0.0
     for n, path in enumerate(images, start=1):
         frame = cv2.imread(str(path))
         if light:
@@ -23,11 +21,9 @@ def benchmark(folder, weights, light=None, enhance=False, imgsz=960, frames=None
         t = time.perf_counter()
         if enhance:
             frame = brighten(denoise(frame))
-        r = model.track(frame, persist=True, tracker=str(TRACKER), classes=[cls], conf=0.08,
-                        imgsz=imgsz, device=device, verbose=False)[0]
+        ids, boxes, _, _ = model.track(frame, n / fps)
         spent += time.perf_counter() - t
-        if r.boxes.id is not None:
-            pred[n] = list(zip(r.boxes.id.int().tolist(), r.boxes.xyxy.tolist()))
+        pred[n] = list(zip(ids, boxes))
     truth = {f: v for f, v in truth.items() if f <= len(images)}
     return {"weights": str(weights), "light": light or "original", "enhance": enhance,
             "frames": len(images), "seconds_of_video": round(len(images) / fps, 1),
