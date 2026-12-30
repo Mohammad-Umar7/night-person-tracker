@@ -30,3 +30,19 @@ def test_validation_uses_whole_scenes():
     assert split_of("train", scene + "0001") == split_of("train", scene + "0400") == "val"
     assert split_of("train", "010001") == "train"
     assert split_of("test", "190001") == "test"
+
+
+def test_fold_holds_out_whole_scenes_and_never_touches_test(tmp_path):
+    from nightwatch.dataset import make_fold
+
+    for part, stems in {"train": ["030001", "030002", "040001"], "val": ["050001"], "test": ["190001"]}.items():
+        (tmp_path / "images" / part).mkdir(parents=True)
+        for s in stems:
+            (tmp_path / "images" / part / f"{s}.png").touch()
+    (tmp_path / "data.yaml").write_text("path: x\ntrain: a\nval: b\ntest: c\nnames:\n  0: person\nchannels: 4\n")
+    text = make_fold(tmp_path, ("03",), "fold_b").read_text()
+    val = (tmp_path / "fold_b_val.txt").read_text()
+    train = (tmp_path / "fold_b_train.txt").read_text()
+    assert val.count("/03") == 2 and "/03" not in train
+    assert "050001" in train and "190001" not in train + val
+    assert "channels: 4" in text and "test:" not in text
