@@ -1,8 +1,25 @@
 """Score a detector on the held-out night images."""
 import pathlib
 
+# Mean brightness of these test scenes is 17-25 out of 255; the other four are 40-68.
+DARKEST = ("20", "23", "24")
 
-def evaluate(weights, data, split="test", imgsz=640, batch=16, device=0, workers=4):
+
+def scene_subset(data, split, scenes):
+    """Write a dataset file that covers only the given scenes and return its path."""
+    root = pathlib.Path(data).resolve().parent
+    images = sorted(p for p in (root / "images" / split).glob("*.jpg") if p.stem[:2] in scenes)
+    if not images:
+        raise ValueError(f"no {split} images for scenes {scenes}")
+    name = "-".join(scenes)
+    (root / f"{split}_{name}.txt").write_text("".join(f"{p.as_posix()}\n" for p in images))
+    out = root / f"data_{split}_{name}.yaml"
+    out.write_text(f"path: {root.as_posix()}\ntrain: images/train\nval: images/val\n"
+                   f"test: {split}_{name}.txt\nnames:\n  0: person\n")
+    return out
+
+
+def evaluate(weights, data, split="test", imgsz=640, batch=16, device=0, workers=4, scenes=None):
     """COCO-style scores for the person class only.
 
     A pretrained COCO model also predicts cars, dogs and so on. Those are filtered
@@ -12,12 +29,14 @@ def evaluate(weights, data, split="test", imgsz=640, batch=16, device=0, workers
 
     from .pipeline import person_class
 
-    model = YOLO(weights)
+    model, source = YOLO(weights), split
+    if scenes:
+        data, source = scene_subset(data, split, scenes), "test"
     if person_class(model.names) != 0:
         raise ValueError("person must be class 0 to match the labels")
-    m = model.val(data=str(pathlib.Path(data).resolve()), split=split, imgsz=imgsz, batch=batch,
+    m = model.val(data=str(pathlib.Path(data).resolve()), split=source, imgsz=imgsz, batch=batch,
                   device=device, workers=workers, classes=[0], plots=False, verbose=False, save_json=False)
     p, r, ap50, ap = (float(v) for v in m.box.class_result(0))
-    return {"weights": str(weights), "split": split, "imgsz": imgsz, "precision": round(p, 4),
+    return {"weights": str(weights), "split": split, "scenes": ",".join(scenes or ["all"]), "imgsz": imgsz, "precision": round(p, 4),
             "recall": round(r, 4), "AP50": round(ap50, 4), "AP50-95": round(ap, 4),
             "ms_per_image": round(m.speed["inference"], 2)}
