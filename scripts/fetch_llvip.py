@@ -1,0 +1,104 @@
+"""Download only the parts of LLVIP this project uses, over several connections.
+
+The archive also holds thermal images, which are skipped. Progress is saved per
+chunk, so running the script again continues an interrupted download.
+"""
+import argparse
+import json
+import pathlib
+import threading
+import time
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+
+import requests
+from remote_zip import URL, RemoteFile
+
+IMAGES = "1VTlT3Y7e1h-Zsne4zahjx5q0TK2ClMVv"
+VIDEOS = "1a0zNvj1mBh1v_HFWJ43LFbNEq8YLXB9-"
+CHUNK = 8 << 20
+local = threading.local()
+
+
+def chunks_for(members, size, tail_start):
+    """Chunk indexes covering the wanted members plus the central directory."""
+    need = set(range(tail_start // CHUNK, (size - 1) // CHUNK + 1))
+    for m in members:
+        end = m.header_offset + 30 + len(m.filename.encode()) + 4096 + m.compress_size
+        need.update(range(m.header_offset // CHUNK, min(end, size - 1) // CHUNK + 1))
+    return need
+
+
+def get(url, start, stop):
+    if not hasattr(local, "s"):
+        local.s = requests.Session()
+    for attempt in range(6):
+        try:
+            r = local.s.get(url, headers={"Range": f"bytes={start}-{stop}"}, timeout=120)
+            if r.status_code == 206 and len(r.content) == stop - start + 1:
+                return r.content
+        except requests.RequestException:
+            pass
+        time.sleep(2**attempt)
+    raise RuntimeError(f"failed at byte {start}")
+
+
+def fetch(file_id, wanted, tmp, out, workers):
+    url = URL.format(id=file_id)
+    remote = RemoteFile(url, 8 << 20)
+    with zipfile.ZipFile(remote) as z:
+        members = [m for m in z.infolist() if not m.is_dir() and wanted(m.filename)]
+        need = chunks_for(members, remote.size, z.start_dir)
+    tmp.parent.mkdir(parents=True, exist_ok=True)
+    state = tmp.with_suffix(".done.json")
+    done = set(json.loads(state.read_text())) if state.exists() and tmp.exists() else set()
+    if not tmp.exists():
+        with open(tmp, "wb") as f:
+            f.truncate(remote.size)
+    todo, lock, t0, n = sorted(need - done), threading.Lock(), time.time(), 0
+    print(f"{len(members)} files, {len(need) * CHUNK / 1e9:.2f} GB, {len(todo)} chunks left", flush=True)
+    with open(tmp, "r+b") as f, ThreadPoolExecutor(workers) as pool:
+
+        def job(i):
+            nonlocal n
+            a = i * CHUNK
+            data = get(url, a, min(a + CHUNK, remote.size) - 1)
+            with lock:
+                f.seek(a)
+                f.write(data)
+                done.add(i)
+                n += 1
+                if n % 20 == 0 or n == len(todo):
+                    f.flush()
+                    state.write_text(json.dumps(sorted(done)))
+                    rate = n * CHUNK / 1e6 / (time.time() - t0)
+                    print(f"{n}/{len(todo)} chunks, {rate:.1f} MB/s", flush=True)
+
+        list(pool.map(job, todo))
+    root = out.resolve()
+    with zipfile.ZipFile(tmp) as z:
+        for m in members:  # reading a member also checks its CRC
+            if not (root / m.filename).resolve().is_relative_to(root):
+                raise RuntimeError(f"unsafe path in archive: {m.filename}")
+            z.extract(m, root)
+    print(f"extracted {len(members)} files to {out}", flush=True)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("what", choices=["images", "videos"])
+    p.add_argument("--videos", nargs="*", default=["02", "05", "06"])
+    p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--data", type=pathlib.Path, default=pathlib.Path("data"))
+    a = p.parse_args()
+    if a.what == "images":
+        keep = ("LLVIP/visible/", "LLVIP/Annotations/")
+        fetch(IMAGES, lambda n: n.startswith(keep), a.data / "downloads/images.part", a.data / "llvip", a.workers)
+    else:
+        names = {f"LLVIP_raw_data/LLVIP_raw_videos/visible/{v}.mp4" for v in a.videos}
+        names.add("LLVIP_raw_data/LLVIP_raw_videos/README.md")
+        fetch(VIDEOS, names.__contains__, a.data / "downloads/videos.part", a.data / "llvip", a.workers)
+
+
+if __name__ == "__main__":
+    main()
