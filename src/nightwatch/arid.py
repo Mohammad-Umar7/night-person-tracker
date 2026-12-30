@@ -10,9 +10,9 @@ import pathlib
 import cv2
 import numpy as np
 
+from .detector import Detector
 from .lowlight import brightness
 from .motion import RUNNING, WALKING, MotionAnalyzer
-from .pipeline import TRACKER, person_class
 
 
 def read_split(folder, part, actions):
@@ -25,23 +25,20 @@ def read_split(folder, part, actions):
     return sorted(clips)
 
 
-def track_clip(model, path, imgsz=640, device=0):
+def track_clip(model, path):
     """Follow people through one clip and return their boxes per ID."""
     cap = cv2.VideoCapture(str(path))
     fps, n, light, found, tracks = cap.get(cv2.CAP_PROP_FPS) or 30.0, 0, [], 0, {}
-    if model.predictor is not None and getattr(model.predictor, "trackers", None):
-        model.predictor.trackers[0].reset()
+    model.reset()
     while True:
         ok, frame = cap.read()
         if not ok:
             break
         light.append(brightness(frame))
-        r = model.track(frame, persist=True, tracker=str(TRACKER), classes=[person_class(model.names)],
-                        conf=0.08, imgsz=imgsz, device=device, verbose=False)[0]
-        found += bool(len(r.boxes)) and float(r.boxes.conf.max()) >= 0.4
-        if r.boxes.id is not None:
-            for i, b in zip(r.boxes.id.int().tolist(), r.boxes.xyxy.tolist()):
-                tracks.setdefault(i, []).append([n, *(round(v, 1) for v in b)])
+        ids, boxes, _, best = model.track(frame, n / fps)
+        found += best >= 0.4
+        for i, b in zip(ids, boxes):
+            tracks.setdefault(i, []).append([n, *(round(v, 1) for v in b)])
         n += 1
     cap.release()
     return {"fps": fps, "frames": n, "light": round(float(np.mean(light)), 1) if light else 0,
@@ -49,14 +46,12 @@ def track_clip(model, path, imgsz=640, device=0):
 
 
 def run_split(folder, weights, part, actions, imgsz=640, device=0, limit=None):
-    from ultralytics import YOLO
-
-    model, out = YOLO(weights), []
+    model, out = Detector(weights, imgsz, device), []
     clips = read_split(folder, part, actions)
     if limit and len(clips) > limit:  # spread evenly over all scenes and actions
         clips = [clips[i] for i in np.linspace(0, len(clips) - 1, limit).round().astype(int)]
     for path, action in clips:
-        out.append({"clip": path.name, "action": action, **track_clip(model, path, imgsz, device)})
+        out.append({"clip": path.name, "action": action, **track_clip(model, path)})
     return out
 
 
