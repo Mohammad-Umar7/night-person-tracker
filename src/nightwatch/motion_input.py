@@ -27,7 +27,7 @@ def median_of(frames: list[np.ndarray]) -> np.ndarray:
     return a[len(a) // 2]
 
 
-def _without_glow(diff: np.ndarray, spread=2.0) -> np.ndarray:
+def _without_glow(diff: np.ndarray, spread: float) -> np.ndarray:
     """Remove wide, smooth changes. Headlights light up a whole road; people have edges."""
     small = cv2.resize(diff, None, fx=0.125, fy=0.125, interpolation=cv2.INTER_AREA)
     return diff - cv2.resize(cv2.GaussianBlur(small, (0, 0), spread), diff.shape[::-1])
@@ -59,18 +59,19 @@ class MotionMap:
         self.past, self.every, self.kept_at = deque(maxlen=history), every, None
         self.style, self.empty = style, EMPTY[style]
 
-    def _line_up(self, log):
+    def _line_up(self, log, spread):
         x, y, sure = camera_shift(self.past[-1], log)
         if sure < 0.05 or not 0.7 < np.hypot(x, y) < 80:
             return
         move = np.float32([[1, 0, x], [0, 1, y]])
         moved = [cv2.warpAffine(p, move, log.shape[::-1], borderMode=cv2.BORDER_REPLICATE) for p in self.past]
-        if _typical(_without_glow(log - moved[-1])) < _typical(_without_glow(log - self.past[-1])):
+        if _typical(_without_glow(log - moved[-1], spread)) < _typical(_without_glow(log - self.past[-1], spread)):
             self.past = deque(moved, maxlen=self.past.maxlen)
 
     def __call__(self, frame: np.ndarray, time: float = 0.0) -> np.ndarray:
         """Compare with the past. `every` is the least number of seconds between kept frames."""
-        grey = cv2.GaussianBlur(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).astype(np.float32), (0, 0), 1.0)
+        size = max(1.0, max(frame.shape[:2]) / 640)  # filters were tuned at 640 px, so grow them with the image
+        grey = cv2.GaussianBlur(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).astype(np.float32), (0, 0), size)
         # in log space a change counts the same in shadow as under a street light
         log = np.log2(grey + 8)
         out = np.full(grey.shape, self.empty, np.uint8)
@@ -78,8 +79,8 @@ class MotionMap:
             self.past.clear()
         if self.past:
             if self.style == "signed":
-                self._line_up(log)
-                diff, limit = _without_glow(log - median_of(self.past)), 0.3
+                self._line_up(log, 2 * size)
+                diff, limit = _without_glow(log - median_of(self.past), 2 * size), 0.3
             else:
                 diff, limit = np.abs(log - median_of(self.past)), 0.35
             if _typical(diff) > limit:  # the whole picture changed: the camera moved

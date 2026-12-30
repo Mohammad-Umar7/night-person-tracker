@@ -88,3 +88,17 @@ def test_small_camera_shake_is_lined_up():
         m(grey3(street()))
     shaken = np.abs(m(grey3(street(shift=6))).astype(int) - 128)[:, 20:-20]
     assert len(m.past) == 5 and shaken.mean() < 12
+
+
+def test_bigger_pictures_give_a_similar_map():
+    rng = np.random.default_rng(2)
+    base = 20 + 30 * cv2.GaussianBlur(rng.normal(0, 1, (512, 640)), (0, 0), 4)
+    walked = base.copy()
+    walked[200:320, 300:345] = 6
+    maps = []
+    for width in (640, 960):
+        m = MotionMap(style="signed")
+        for im in (base, base, base, walked):
+            out = m(cv2.resize(grey3(im), (width, width * 4 // 5)))
+        maps.append(cv2.resize(out, (640, 512)).astype(int))
+    assert np.abs(maps[0] - maps[1])[190:330, 290:355].mean() < 8
