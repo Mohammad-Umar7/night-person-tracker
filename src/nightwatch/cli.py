@@ -11,6 +11,7 @@ def main(argv=None):
     d = sub.add_parser("prepare", help="convert LLVIP to YOLO format")
     d.add_argument("--llvip", type=pathlib.Path, default=pathlib.Path("data/llvip/LLVIP"))
     d.add_argument("--out", type=pathlib.Path, default=pathlib.Path("data/night"))
+    d.add_argument("--motion", action="store_true", help="add a channel that shows what moved")
     d.add_argument("--max-side", type=int, help="shrink train and val images for faster training")
 
     t = sub.add_parser("track", help="track people in a video")
@@ -72,7 +73,7 @@ def main(argv=None):
     if a.cmd == "prepare":
         from .dataset import build
 
-        result = build(a.llvip, a.out, a.max_side)
+        result = build(a.llvip, a.out, a.max_side, a.motion)
     elif a.cmd == "train":
         from .train import train
 
