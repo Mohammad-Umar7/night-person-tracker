@@ -29,11 +29,12 @@ class Detector:
         self.model, self.imgsz, self.device = YOLO(weights), imgsz, device
         self.cls = person_class(self.model.names)
         self.uses_motion = self.model.model.model[0].conv.in_channels == 4
+        self.style = getattr(self.model.model, "motion", "plain")
         self.reset()
 
     def reset(self):
         """Forget the scene and all IDs. Call this between videos."""
-        self.motion = MotionMap(every=1.0) if self.uses_motion else None
+        self.motion = MotionMap(every=1.0, style=self.style) if self.uses_motion else None
         for t in getattr(self.model.predictor, "trackers", None) or []:
             t.reset()
 
