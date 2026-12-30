@@ -1,0 +1,13 @@
+# BoT-SORT tuned for a fixed camera at night.
+tracker_type: botsort
+track_high_thresh: 0.30   # confident detections are matched first
+track_low_thresh: 0.08    # then faint ones, so a person in shadow keeps their ID
+new_track_thresh: 0.45    # a new ID needs a confident detection
+track_buffer: 90          # frames to remember someone who is hidden
+match_thresh: 0.85
+fuse_score: true
+gmc_method: none          # the camera does not move, so skip motion compensation
+proximity_thresh: 0.5
+appearance_thresh: 0.25
+with_reid: false
+model: auto
