@@ -14,6 +14,11 @@ def main(argv=None):
     d.add_argument("--motion", action="store_true", help="add a channel that shows what moved")
     d.add_argument("--max-side", type=int, help="shrink train and val images for faster training")
 
+    x = sub.add_parser("mix", help="add varied, darkened photos of people to the training set")
+    x.add_argument("--night", type=pathlib.Path, default=pathlib.Path("data/motion640"))
+    x.add_argument("--coco", type=pathlib.Path, default=pathlib.Path("data/coco"))
+    x.add_argument("--out", type=pathlib.Path, default=pathlib.Path("data/mix640"))
+
     t = sub.add_parser("track", help="track people in a video")
     t.add_argument("source")
     t.add_argument("--weights", default="yolo26s.pt")
@@ -74,6 +79,11 @@ def main(argv=None):
         from .dataset import build
 
         result = build(a.llvip, a.out, a.max_side, a.motion)
+    elif a.cmd == "mix":
+        from .varied import build_mix
+
+        chosen = json.loads((a.coco / "chosen.json").read_text())
+        result = build_mix(a.coco / "train2017", chosen, a.night, a.out)
     elif a.cmd == "train":
         from .train import train
 
