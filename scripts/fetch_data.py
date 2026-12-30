@@ -113,7 +113,7 @@ def varied(data, count, workers):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("what", choices=["images", "videos", "mot", "actions", "varied"])
+    p.add_argument("what", choices=["images", "thermal", "videos", "mot", "actions", "varied"])
     p.add_argument("--videos", nargs="*", default=["02", "05", "06"])
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--count", type=int, default=8800, help="number of varied photos")
@@ -125,6 +125,9 @@ def main():
     elif a.what == "mot":
         keep = ("MOT17/train/MOT17-04-FRCNN/", "MOT17/train/MOT17-10-FRCNN/")
         fetch(MOT17, lambda n: n.startswith(keep), a.data / "downloads/mot.part", a.data, min(a.workers, 4))
+    elif a.what == "thermal":  # only ever used to teach during training
+        keep = "LLVIP/infrared/train/"
+        fetch(IMAGES, lambda n: n.startswith(keep), a.data / "downloads/images.part", a.data / "llvip", a.workers)
     elif a.what == "varied":
         varied(a.data, a.count, a.workers)
     elif a.what == "actions":
