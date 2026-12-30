@@ -19,6 +19,11 @@ def main(argv=None):
     h.add_argument("name")
     h.add_argument("--scenes", nargs="*", default=[], help="scene numbers to validate on")
 
+    q = sub.add_parser("teacher-set", help="photo + thermal copies of the training photos")
+    q.add_argument("--night", type=pathlib.Path, default=pathlib.Path("data/signed640"))
+    q.add_argument("--thermal", type=pathlib.Path, default=pathlib.Path("data/llvip/LLVIP/infrared/train"))
+    q.add_argument("--out", type=pathlib.Path, default=pathlib.Path("data/teacher640"))
+
     x = sub.add_parser("mix", help="add varied, darkened photos of people to the training set")
     x.add_argument("--night", type=pathlib.Path, default=pathlib.Path("data/signed640"))
     x.add_argument("--coco", type=pathlib.Path, default=pathlib.Path("data/coco"))
@@ -41,6 +46,8 @@ def main(argv=None):
     f.add_argument("--imgsz", type=int, default=640)
     f.add_argument("--batch", type=int, default=16)
     f.add_argument("--name", default="night")
+    f.add_argument("--teacher", type=pathlib.Path, help="weights of a photo + thermal model to learn from")
+    f.add_argument("--teacher-set", type=pathlib.Path, help="folder made by teacher-set")
     f.add_argument("--resume", action="store_true", help="continue an interrupted run")
 
     e = sub.add_parser("eval", help="score a detector on the night test images")
@@ -99,6 +106,10 @@ def main(argv=None):
         from .dataset import make_fold
 
         result = {"data": str(make_fold(a.data, tuple(a.scenes), a.name))}
+    elif a.cmd == "teacher-set":
+        from .teacher import build_teacher_set
+
+        result = build_teacher_set(a.night, a.thermal, a.out)
     elif a.cmd == "mix":
         from .varied import build_mix
 
@@ -107,7 +118,8 @@ def main(argv=None):
     elif a.cmd == "train":
         from .train import train
 
-        result = train(a.weights, a.data, a.epochs, a.imgsz, a.batch, name=a.name, resume=a.resume)
+        result = train(a.weights, a.data, a.epochs, a.imgsz, a.batch, name=a.name, resume=a.resume,
+                       teacher=a.teacher, teacher_set=a.teacher_set)
     elif a.cmd == "eval":
         from .evaluate import DARKEST, evaluate
 
