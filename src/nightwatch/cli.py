@@ -11,6 +11,7 @@ def main(argv=None):
     d = sub.add_parser("prepare", help="convert LLVIP to YOLO format")
     d.add_argument("--llvip", type=pathlib.Path, default=pathlib.Path("data/llvip/LLVIP"))
     d.add_argument("--out", type=pathlib.Path, default=pathlib.Path("data/night"))
+    d.add_argument("--max-side", type=int, help="shrink train and val images for faster training")
 
     t = sub.add_parser("track", help="track people in a video")
     t.add_argument("source")
@@ -20,16 +21,57 @@ def main(argv=None):
     t.add_argument("--seconds", type=float, help="how much to process")
     t.add_argument("--imgsz", type=int, default=960)
     t.add_argument("--enhance", action="store_true", help="denoise and brighten first")
+    t.add_argument("--device", default="0", help="GPU number, or cpu")
+
+    f = sub.add_parser("train", help="fine-tune on the night images")
+    f.add_argument("--weights", default="yolo26s.pt")
+    f.add_argument("--data", type=pathlib.Path, default=pathlib.Path("data/night/data.yaml"))
+    f.add_argument("--epochs", type=int, default=15)
+    f.add_argument("--imgsz", type=int, default=640)
+    f.add_argument("--batch", type=int, default=16)
+    f.add_argument("--name", default="night")
+    f.add_argument("--resume", action="store_true", help="continue an interrupted run")
+
+    e = sub.add_parser("eval", help="score a detector on the night test images")
+    e.add_argument("--weights", default="yolo26s.pt")
+    e.add_argument("--data", type=pathlib.Path, default=pathlib.Path("data/night/data.yaml"))
+    e.add_argument("--split", choices=["val", "test"], default="test")
+    e.add_argument("--imgsz", type=int, default=640)
+    e.add_argument("--save", type=pathlib.Path, help="write the scores to this JSON file")
+
+    b = sub.add_parser("bench", help="score tracking on a labelled MOT17 sequence")
+    b.add_argument("--sequence", type=pathlib.Path, default=pathlib.Path("data/MOT17/train/MOT17-04-FRCNN"))
+    b.add_argument("--weights", default="yolo26s.pt")
+    b.add_argument("--light", type=float, help="simulate darkness: target mean brightness, 0-255")
+    b.add_argument("--enhance", action="store_true", help="denoise and brighten first")
+    b.add_argument("--imgsz", type=int, default=960)
+    b.add_argument("--frames", type=int, help="only the first N frames")
+    b.add_argument("--save", type=pathlib.Path, help="write the scores to this JSON file")
     a = p.parse_args(argv)
 
     if a.cmd == "prepare":
         from .dataset import build
 
-        result = build(a.llvip, a.out)
+        result = build(a.llvip, a.out, a.max_side)
+    elif a.cmd == "train":
+        from .train import train
+
+        result = train(a.weights, a.data, a.epochs, a.imgsz, a.batch, name=a.name, resume=a.resume)
+    elif a.cmd == "eval":
+        from .evaluate import evaluate
+
+        result = evaluate(a.weights, a.data, a.split, a.imgsz)
+    elif a.cmd == "bench":
+        from .benchmark import benchmark
+
+        result = benchmark(a.sequence, a.weights, a.light, a.enhance, a.imgsz, a.frames)
     else:
         from .pipeline import run
 
-        result = run(a.source, a.weights, a.out, a.start, a.seconds, a.imgsz, a.enhance)
+        result = run(a.source, a.weights, a.out, a.start, a.seconds, a.imgsz, a.enhance, a.device)
+    if getattr(a, "save", None):
+        a.save.parent.mkdir(parents=True, exist_ok=True)
+        a.save.write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result, indent=2))
 
 
