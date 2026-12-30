@@ -15,10 +15,19 @@ from ultralytics.data.dataset import YOLODataset
 from ultralytics.models.yolo.detect import DetectionTrainer
 
 
+def median_of(frames: list[np.ndarray]) -> np.ndarray:
+    """Pixel-wise (upper) median. Swapping whole images is far faster than np.median."""
+    a = list(frames)
+    for lo in range(len(a) // 2 + 1):  # after each pass, a[lo] is the next smallest
+        for j in range(lo + 1, len(a)):
+            a[lo], a[j] = cv2.min(a[lo], a[j]), cv2.max(a[lo], a[j])
+    return a[len(a) // 2]
+
+
 class MotionMap:
     """Turn a sequence of frames from a fixed camera into motion maps."""
 
-    def __init__(self, history=8, gain=160.0, cut=0.35):
+    def __init__(self, history=7, gain=160.0, cut=0.35):
         self.past, self.gain, self.cut = deque(maxlen=history), gain, cut
 
     def __call__(self, frame: np.ndarray) -> np.ndarray:
@@ -27,8 +36,8 @@ class MotionMap:
         log = np.log2(grey + 8)
         out = np.zeros(grey.shape, np.uint8)
         if self.past and self.past[-1].shape == log.shape:
-            diff = np.abs(log - np.median(np.stack(self.past), axis=0))
-            if np.median(diff) > self.cut:  # the whole picture changed: the camera moved
+            diff = cv2.absdiff(log, median_of(self.past))
+            if np.median(diff[::4, ::4]) > self.cut:  # the whole picture changed: the camera moved
                 self.past.clear()
             else:
                 out = np.clip(diff * self.gain, 0, 255).astype(np.uint8)
@@ -49,11 +58,11 @@ class PhotoHSV(RandomHSV):
     The standard version skips images that do not have exactly three channels.
     """
 
-    def apply_image(self, labels):
+    def apply_image(self, labels, params=None):
         img = labels["img"]
         if img.shape[-1] != 4:
-            return super().apply_image(labels)
-        photo = super().apply_image({"img": np.ascontiguousarray(img[..., 2::-1])})["img"]
+            return super().apply_image(labels, params)
+        photo = super().apply_image({"img": np.ascontiguousarray(img[..., 2::-1])}, params)["img"]
         labels["img"] = np.dstack([photo[..., ::-1], img[..., 3]])
         return labels
 

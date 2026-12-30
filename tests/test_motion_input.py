@@ -1,6 +1,6 @@
 import numpy as np
 
-from nightwatch.motion_input import MotionMap, PhotoHSV, stack
+from nightwatch.motion_input import MotionMap, PhotoHSV, median_of, stack
 
 
 def scene(x=None, base=12, person=7, size=(120, 160)):
@@ -10,6 +10,12 @@ def scene(x=None, base=12, person=7, size=(120, 160)):
     if x is not None:
         im[30:90, x:x + 20] -= base - person
     return np.clip(im, 0, 255).astype(np.uint8)
+
+
+def test_fast_median_matches_numpy():
+    frames = np.random.default_rng(0).normal(size=(7, 20, 30)).astype(np.float32)
+    assert np.allclose(median_of(frames), np.median(frames, axis=0))
+    assert np.allclose(median_of(frames[:1]), frames[0])
 
 
 def test_a_dark_person_stands_out_after_moving():
