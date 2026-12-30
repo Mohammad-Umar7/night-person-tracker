@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 
 from .lowlight import simulate_dark
-from .motion_input import stack
+from .motion_input import EMPTY, stack
 
 
 def pick(annotations, order, count):
@@ -66,7 +66,7 @@ def _convert(job):
     if light is not None:
         im = simulate_dark(im, light, np.random.default_rng(zlib.crc32(src.name.encode())))
     if motion:  # a single photo has no past, so its motion map is empty
-        empty = np.zeros(im.shape[:2], np.uint8)
+        empty = np.full(im.shape[:2], EMPTY[motion], np.uint8)
         cv2.imwrite(str(out / "images" / f"{src.stem}.png"), stack(im, empty), [cv2.IMWRITE_PNG_COMPRESSION, 1])
     else:
         cv2.imwrite(str(out / "images" / f"{src.stem}.jpg"), im, [cv2.IMWRITE_JPEG_QUALITY, 95])
@@ -77,7 +77,10 @@ def _convert(job):
 def build_mix(photos, chosen, night, out, holdout=800, max_side=640, workers=6):
     """Write darkened photos and a dataset file that trains on them plus the night set."""
     photos, night, out = pathlib.Path(photos), pathlib.Path(night).resolve(), pathlib.Path(out).resolve()
-    motion = "channels: 4" in (night / "data.yaml").read_text()
+    settings = (night / "data.yaml").read_text()
+    motion = None
+    if "channels: 4" in settings:
+        motion = "signed" if "motion: signed" in settings else "plain"
     names = sorted(n for n in chosen if (photos / n).exists())
     if len(names) <= holdout:
         raise ValueError("not enough photos")
@@ -88,7 +91,7 @@ def build_mix(photos, chosen, night, out, holdout=800, max_side=640, workers=6):
         jobs = [(photos / n, out / part, chosen[n], motion, max_side) for n in files]
         with ProcessPoolExecutor(workers) as pool:
             list(pool.map(_convert, jobs, chunksize=32))
-    tail = "names:\n  0: person\n" + ("channels: 4\n" if motion else "")
+    tail = "names:\n  0: person\n" + (f"channels: 4\nmotion: {motion}\n" if motion else "")
     n, o = night.as_posix(), out.as_posix()
     (out / "data.yaml").write_text(
         f"train:\n  - {n}/images/train\n  - {o}/train/images\nval: {n}/images/val\ntest: {n}/images/test\n{tail}")
