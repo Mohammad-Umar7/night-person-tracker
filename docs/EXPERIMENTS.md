@@ -17,6 +17,9 @@ one: a person found in 32% of frames instead of 81%. See experiment 4.
 The fourth input channel is the difference between this frame and the median of the previous
 seven, in log brightness. Past frames only.
 
+Best validation pass: AP50 92.2%, AP50-95 47.9%. That is 3.2 and 2.3 points above photos only,
+and it was ahead in 11 of 12 passes on AP50-95 (12 of 12 on AP50).
+
 ## 3. A better motion map ("signed")
 
 Looking at the plain maps showed a bug. In several training scenes headlights lit most of the
