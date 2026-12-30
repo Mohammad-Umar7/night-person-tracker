@@ -78,6 +78,17 @@ def main(argv=None):
     m.add_argument("--limit", type=int, help="use this many clips, spread evenly")
     m.add_argument("--tracks", type=pathlib.Path, help="also keep every box, to retune motion later")
     m.add_argument("--save", type=pathlib.Path, help="write the scores to this JSON file")
+    k = sub.add_parser("action-crops", help="cut the person out of the dark action clips")
+    k.add_argument("--folder", type=pathlib.Path, default=pathlib.Path("data/arid"))
+    k.add_argument("--weights", default="yolo26s.pt")
+    k.add_argument("--part", choices=["train", "test"], default="train")
+    k.add_argument("--device", default="0")
+    k.add_argument("--out", type=pathlib.Path, required=True)
+
+    n = sub.add_parser("action-train", help="teach the action network")
+    n.add_argument("--crops", type=pathlib.Path, required=True)
+    n.add_argument("--out", type=pathlib.Path, default=pathlib.Path("runs/action.pt"))
+    n.add_argument("--epochs", type=int, default=20)
     a = p.parse_args(argv)
 
     if a.cmd == "prepare":
@@ -105,6 +116,17 @@ def main(argv=None):
         from .compare import compare
 
         result = compare(a.source, a.before, a.after, a.out, a.conf, a.imgsz, a.image_fps, a.limit, a.match)
+    elif a.cmd == "action-crops":
+        from .action import ACTIONS, store_crops
+        from .arid import read_split
+        from .detector import Detector
+
+        index = store_crops(read_split(a.folder, a.part, ACTIONS), Detector(a.weights, device=a.device), a.out)
+        result = {"clips": len(index), "without_person": sum(v["found"] == 0 for v in index.values())}
+    elif a.cmd == "action-train":
+        from .train_action import train as train_action
+
+        result = train_action(a.crops, a.out, a.epochs)
     elif a.cmd == "dark-clips":
         from .arid import run_split, save, summarise
 
