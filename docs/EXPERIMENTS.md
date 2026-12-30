@@ -40,6 +40,24 @@ Measured without training, on training scenes only (`scripts/score_motion_map.py
 Blurring the map scored higher still (0.825), but the measure favours filled-in blobs and the
 network can blur by itself, so the sharp version was kept.
 
+Trained on the new map, best validation pass: AP50 92.1%, AP50-95 47.5%. That is **level with the
+plain map** (92.2%, 47.9%), not better.
+
+These validation scenes cannot settle it: the plain map is blank in only 1 to 4% of their photos,
+against 58 to 86% in scenes such as 03 and 07. So both maps get a rematch, 8 passes each, holding
+out scenes 03 and 07 (many headlights) and 13 and 16 (few) instead. The winner of that is kept.
+
+What the models still miss (every fourth validation photo, 935 people, confidence 0.25):
+
+| | Photos only | Plain map | Signed map |
+|---|---|---|---|
+| People found | 85% | 89% | 89% |
+| False boxes | 172 | 106 | 92 |
+| Found, under 70 px tall (75 people) | 59% | 60% | 63% |
+| Mean overlap of found boxes | 0.762 | 0.761 | 0.763 |
+
+Motion finds more people but does not make the boxes tighter. Small people are the weak spot.
+
 ## 4. Varied, darkened photos
 
 COCO photos of people, mostly darkened, mixed into training so the model does not forget
