@@ -14,6 +14,11 @@ def main(argv=None):
     d.add_argument("--motion", choices=["plain", "signed"], help="add a channel that shows what moved")
     d.add_argument("--max-side", type=int, help="shrink train and val images for faster training")
 
+    h = sub.add_parser("fold", help="hold out other scenes, or none for the final model")
+    h.add_argument("data", type=pathlib.Path, help="folder made by prepare")
+    h.add_argument("name")
+    h.add_argument("--scenes", nargs="*", default=[], help="scene numbers to validate on")
+
     x = sub.add_parser("mix", help="add varied, darkened photos of people to the training set")
     x.add_argument("--night", type=pathlib.Path, default=pathlib.Path("data/signed640"))
     x.add_argument("--coco", type=pathlib.Path, default=pathlib.Path("data/coco"))
@@ -79,6 +84,10 @@ def main(argv=None):
         from .dataset import build
 
         result = build(a.llvip, a.out, a.max_side, a.motion)
+    elif a.cmd == "fold":
+        from .dataset import make_fold
+
+        result = {"data": str(make_fold(a.data, tuple(a.scenes), a.name))}
     elif a.cmd == "mix":
         from .varied import build_mix
 
