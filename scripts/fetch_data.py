@@ -1,7 +1,7 @@
-"""Download only the parts of LLVIP this project uses, over several connections.
+"""Download only the parts of each dataset this project uses.
 
-The archive also holds thermal images, which are skipped. Progress is saved per
-chunk, so running the script again continues an interrupted download.
+LLVIP also holds thermal images and MOT17 also holds daytime scenes; both are
+skipped. Progress is saved per chunk, so an interrupted download continues.
 """
 import argparse
 import json
@@ -14,10 +14,11 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 
 import requests
-from remote_zip import URL, RemoteFile
+from remote_zip import RemoteFile, resolve
 
 IMAGES = "1VTlT3Y7e1h-Zsne4zahjx5q0TK2ClMVv"
 VIDEOS = "1a0zNvj1mBh1v_HFWJ43LFbNEq8YLXB9-"
+MOT17 = "https://motchallenge.net/data/MOT17.zip"
 CHUNK = 8 << 20
 local = threading.local()
 
@@ -39,14 +40,16 @@ def get(url, start, stop):
             r = local.s.get(url, headers={"Range": f"bytes={start}-{stop}"}, timeout=120)
             if r.status_code == 206 and len(r.content) == stop - start + 1:
                 return r.content
+            if "Quota exceeded" in r.text[:500]:
+                raise RuntimeError("Google Drive download quota exceeded, run this again tomorrow")
         except requests.RequestException:
             pass
         time.sleep(2**attempt)
     raise RuntimeError(f"failed at byte {start}")
 
 
-def fetch(file_id, wanted, tmp, out, workers):
-    url = URL.format(id=file_id)
+def fetch(source, wanted, tmp, out, workers):
+    url = resolve(source)
     remote = RemoteFile(url, 8 << 20)
     with zipfile.ZipFile(remote) as z:
         members = [m for m in z.infolist() if not m.is_dir() and wanted(m.filename)]
@@ -91,7 +94,7 @@ def fetch(file_id, wanted, tmp, out, workers):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("what", choices=["images", "videos"])
+    p.add_argument("what", choices=["images", "videos", "mot"])
     p.add_argument("--videos", nargs="*", default=["02", "05", "06"])
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--data", type=pathlib.Path, default=pathlib.Path("data"))
@@ -99,6 +102,9 @@ def main():
     if a.what == "images":
         keep = ("LLVIP/visible/", "LLVIP/Annotations/")
         fetch(IMAGES, lambda n: n.startswith(keep), a.data / "downloads/images.part", a.data / "llvip", a.workers)
+    elif a.what == "mot":
+        keep = ("MOT17/train/MOT17-04-FRCNN/", "MOT17/train/MOT17-10-FRCNN/")
+        fetch(MOT17, lambda n: n.startswith(keep), a.data / "downloads/mot.part", a.data, min(a.workers, 4))
     else:
         names = {f"LLVIP_raw_data/LLVIP_raw_videos/visible/{v}.mp4" for v in a.videos}
         names.add("LLVIP_raw_data/LLVIP_raw_videos/README.md")
