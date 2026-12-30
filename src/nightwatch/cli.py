@@ -37,6 +37,7 @@ def main(argv=None):
     e.add_argument("--data", type=pathlib.Path, default=pathlib.Path("data/night/data.yaml"))
     e.add_argument("--split", choices=["val", "test"], default="test")
     e.add_argument("--imgsz", type=int, default=640)
+    e.add_argument("--darkest", action="store_true", help="only the three darkest test scenes")
     e.add_argument("--save", type=pathlib.Path, help="write the scores to this JSON file")
 
     b = sub.add_parser("bench", help="score tracking on a labelled MOT17 sequence")
@@ -47,6 +48,17 @@ def main(argv=None):
     b.add_argument("--imgsz", type=int, default=960)
     b.add_argument("--frames", type=int, help="only the first N frames")
     b.add_argument("--save", type=pathlib.Path, help="write the scores to this JSON file")
+
+    c = sub.add_parser("compare", help="side-by-side video of two detectors")
+    c.add_argument("source", nargs="+", help="video files or folders of images")
+    c.add_argument("--before", default="yolo26s.pt")
+    c.add_argument("--after", default="runs/night/weights/best.pt")
+    c.add_argument("--out", default="outputs/compare.mp4")
+    c.add_argument("--conf", type=float, default=0.4)
+    c.add_argument("--imgsz", type=int, default=640)
+    c.add_argument("--image-fps", type=float, default=4.0, help="speed for folders of images")
+    c.add_argument("--limit", type=int, default=150, help="most frames to take from each source")
+    c.add_argument("--match", default="*.jpg", help="which images to take from a folder")
     a = p.parse_args(argv)
 
     if a.cmd == "prepare":
@@ -58,9 +70,13 @@ def main(argv=None):
 
         result = train(a.weights, a.data, a.epochs, a.imgsz, a.batch, name=a.name, resume=a.resume)
     elif a.cmd == "eval":
-        from .evaluate import evaluate
+        from .evaluate import DARKEST, evaluate
 
-        result = evaluate(a.weights, a.data, a.split, a.imgsz)
+        result = evaluate(a.weights, a.data, a.split, a.imgsz, scenes=DARKEST if a.darkest else None)
+    elif a.cmd == "compare":
+        from .compare import compare
+
+        result = compare(a.source, a.before, a.after, a.out, a.conf, a.imgsz, a.image_fps, a.limit, a.match)
     elif a.cmd == "bench":
         from .benchmark import benchmark
 
