@@ -15,6 +15,8 @@ import torch
 from .lowlight import brighten
 
 ACTIONS = ("Walk", "Run", "Sit", "Stand")
+# in ARID, Sit and Stand are the act of sitting down and getting up, not staying that way
+SHOWN = {"Walk": "walking", "Run": "running", "Sit": "sitting down", "Stand": "standing up"}
 FRAMES, RATE, STORE, SIZE = 16, 15.0, 128, 112
 MEAN = torch.tensor([0.43216, 0.394666, 0.37645]).view(3, 1, 1, 1)
 STD = torch.tensor([0.22803, 0.22145, 0.216989]).view(3, 1, 1, 1)

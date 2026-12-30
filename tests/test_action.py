@@ -1,7 +1,22 @@
 import numpy as np
 import torch
 
-from nightwatch.action import FRAMES, SIZE, cut, hold_out, network, pick_frames, to_tensor, window
+from nightwatch.action import (
+    ACTIONS,
+    FRAMES,
+    SHOWN,
+    SIZE,
+    cut,
+    hold_out,
+    network,
+    pick_frames,
+    to_tensor,
+    window,
+)
+
+
+def test_every_action_has_a_name_to_show():
+    assert set(SHOWN) == set(ACTIONS)
 
 
 def test_window_is_a_square_around_the_whole_walk():
