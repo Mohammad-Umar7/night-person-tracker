@@ -40,9 +40,9 @@ def _motion_scene(job) -> None:
     """Save one scene, in order, as four-channel images: photo plus motion."""
     from .motion_input import MotionMap, stack
 
-    images, max_side = job
+    images, max_side, style = job
     cv2.setNumThreads(1)
-    motion = MotionMap()
+    motion = MotionMap(style=style)
     for src, dst in images:
         im = cv2.imread(str(src))
         k = min(max_side / max(im.shape[:2]), 1.0)
@@ -77,7 +77,7 @@ def _place(src: pathlib.Path, dst: pathlib.Path, max_side: int | None) -> None:
 
 
 def build(llvip: pathlib.Path, out: pathlib.Path, max_side: int | None = None,
-          motion: bool = False) -> dict[str, dict[str, int]]:
+          motion: str | None = None) -> dict[str, dict[str, int]]:
     """Create images/ and labels/ for train, val and test, plus data.yaml.
 
     `max_side` shrinks train and val images once, up front, which makes loading much
@@ -105,8 +105,8 @@ def build(llvip: pathlib.Path, out: pathlib.Path, max_side: int | None = None,
         scenes = {}
         for src, dst, _ in jobs:
             scenes.setdefault((src.parent.name, scene_of(src.stem)), []).append((src, dst))
-        work = sorted(((s, max_side or 640) for s in scenes.values()), key=lambda j: -len(j[0]))
-        with ProcessPoolExecutor(8) as pool:
+        work = sorted(((s, max_side or 640, motion) for s in scenes.values()), key=lambda j: -len(j[0]))
+        with ProcessPoolExecutor(5) as pool:
             list(pool.map(_motion_scene, work))
     else:
         with ThreadPoolExecutor(8) as pool:
@@ -114,6 +114,6 @@ def build(llvip: pathlib.Path, out: pathlib.Path, max_side: int | None = None,
     root = out.resolve().as_posix()
     (out / "data.yaml").write_text(
         f"path: {root}\ntrain: images/train\nval: images/val\ntest: images/test\nnames:\n  0: person\n"
-        + ("channels: 4\n" if motion else "")
+        + (f"channels: 4\nmotion: {motion}\n" if motion else "")
     )
     return stats
