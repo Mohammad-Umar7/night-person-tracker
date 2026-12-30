@@ -9,21 +9,28 @@ SETTINGS = {
 }
 
 
+def trainer_for(channels):
+    """Motion models need their own trainer, also when an interrupted run continues."""
+    if channels != 4:
+        return {}
+    from .motion_input import MotionTrainer
+
+    return {"trainer": MotionTrainer}
+
+
 def train(weights, data, epochs=15, imgsz=640, batch=16, workers=4, name="night", device=0, resume=False,
-          fraction=1.0):
+          fraction=1.0, patience=None):
     from ultralytics import YOLO
 
     project = pathlib.Path("runs").resolve()
     if resume:
         model = YOLO(project / name / "weights" / "last.pt")
-        model.train(resume=True)
+        model.train(resume=True, **trainer_for(model.model.model[0].conv.in_channels))
     else:
-        model, extra = YOLO(weights), {}
-        if "channels: 4" in pathlib.Path(data).read_text():
-            from .motion_input import MotionTrainer
-
-            extra["trainer"] = MotionTrainer
+        model = YOLO(weights)
+        settings = SETTINGS | ({"patience": patience} if patience else {})
+        channels = 4 if "channels: 4" in pathlib.Path(data).read_text() else 3
         model.train(data=str(pathlib.Path(data).resolve()), epochs=epochs, imgsz=imgsz, batch=batch,
                     workers=workers, device=device, project=str(project), name=name, exist_ok=False,
-                    plots=True, fraction=fraction, **extra, **SETTINGS)
+                    plots=True, fraction=fraction, **trainer_for(channels), **settings)
     return {"best": str(pathlib.Path(model.trainer.best)), "epochs_run": model.trainer.epoch + 1}
