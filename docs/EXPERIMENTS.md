@@ -145,3 +145,22 @@ recording groups it never saw. Best pass: 67% of clips right over four actions (
 Walking and running are told apart in 77% of those clips. Speed limits on boxes managed 55%, on
 other clips. Nearly half of the runs are still called walking, and sitting down is mostly called
 standing up. The best pass was chosen on these same clips, so the numbers are slightly flattering.
+
+## 9. Learning from a thermal teacher
+
+LLVIP has a thermal photo for every normal one. A YOLO26m that sees both was trained first (640 px,
+10 passes), then a YOLO26l that sees only the normal camera was trained to imitate it. Thermal is
+used in training only. Same validation scenes.
+
+| Model | Sees at test time | Best pass | AP50 | AP50-95 |
+|---|---|---|---|---|
+| Teacher, YOLO26m | normal + thermal | 10 | 96.6% | 55.7% |
+| YOLO26l, no teacher (batch 8) | normal | 9 | 92.5% | **48.0%** |
+| YOLO26l, taught (batch 6) | normal | 11 | 91.8% | 47.0% |
+
+**Dropped.** The teacher is far better, but that did not carry over: the taught model is slightly
+worse. Batch size also differed, so this does not show that teaching hurts, only that this setup did
+not help. The teacher's scores are not comparable with camera-only results.
+
+The gap between the two shows how much of the remaining error is information the normal camera does
+not capture.
