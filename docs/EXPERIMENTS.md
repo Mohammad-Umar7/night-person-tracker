@@ -58,6 +58,19 @@ What the models still miss (every fourth validation photo, 935 people, confidenc
 
 Motion finds more people but does not make the boxes tighter. Small people are the weak spot.
 
+**Rematch result: the signed map wins and is kept.** It led on all 8 passes for AP50 and AP50-95.
+Best passes:
+
+| Held-out streets | Plain AP50 | AP50-95 | Signed AP50 | AP50-95 |
+|---|---|---|---|---|
+| All four | 85.8% | 47.2% | **87.8%** | **48.9%** |
+| Many headlights (03, 07) | 85.9% | 49.0% | **87.9%** | **50.6%** |
+| Few headlights (13, 16) | 85.7% | 45.2% | **87.9%** | **47.4%** |
+
+The gain is just as large on streets with few headlights, so the headlight fix alone does not
+explain it. The scenes that wiped the plain map during training are a likely reason, but that was
+not tested separately.
+
 ## 4. Varied, darkened photos
 
 COCO photos of people, mostly darkened, mixed into training so the model does not forget
