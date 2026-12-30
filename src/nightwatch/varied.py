@@ -74,7 +74,7 @@ def _convert(job):
         "".join(f"0 {a:.6f} {b:.6f} {c:.6f} {d:.6f}\n" for a, b, c, d in boxes))
 
 
-def build_mix(photos, chosen, night, out, holdout=800, max_side=640, workers=6):
+def build_mix(photos, chosen, night, out, holdout=800, max_side=640, workers=3):
     """Write darkened photos and a dataset file that trains on them plus the night set."""
     photos, night, out = pathlib.Path(photos), pathlib.Path(night).resolve(), pathlib.Path(out).resolve()
     settings = (night / "data.yaml").read_text()
