@@ -39,3 +39,18 @@ class TemporalDenoiser:
         keep = self.strength * np.clip(1 - diff / self.threshold, 0, 1)[..., None]
         self.mean = keep * self.mean + (1 - keep) * f
         return self.mean.round().astype(np.uint8)
+
+
+def simulate_dark(frame: np.ndarray, target: float, rng: np.random.Generator) -> np.ndarray:
+    """Make a bright frame look as if it was filmed in the dark.
+
+    Light is scaled down in linear space, then shot and read noise are added, which
+    is roughly what a real sensor does. It is a test tool, not a replacement for
+    real dark footage.
+    """
+    linear = (frame.astype(np.float32) / 255) ** 2.2
+    level = max((brightness(frame) / 255) ** 2.2, 1e-6)
+    scale = min((target / 255) ** 2.2 / level, 1.0)
+    dark = linear * scale
+    noise = rng.standard_normal(frame.shape, dtype=np.float32) * np.sqrt(dark * 0.0015 + 4e-7)
+    return (np.clip(dark + noise, 0, 1) ** (1 / 2.2) * 255).round().astype(np.uint8)

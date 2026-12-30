@@ -1,6 +1,6 @@
 import numpy as np
 
-from nightwatch.lowlight import TemporalDenoiser, brighten, brightness
+from nightwatch.lowlight import TemporalDenoiser, brighten, brightness, simulate_dark
 
 
 def test_dark_frame_gets_brighter_and_bright_frame_is_untouched():
@@ -31,3 +31,16 @@ def test_denoiser_leaves_no_ghost_of_a_moving_person():
     out = d(b)
     assert abs(int(out[40, 15, 0]) - 30) <= 3
     assert abs(int(out[40, 60, 0]) - 120) <= 3
+
+
+def test_simulated_darkness_is_darker_and_noisier():
+    rng = np.random.default_rng(0)
+    frame = np.full((60, 60, 3), 130, np.uint8)
+    dark = simulate_dark(frame, 25, rng)
+    assert abs(brightness(dark) - 25) < 6
+    assert dark.std() > 1
+
+
+def test_simulated_darkness_never_brightens():
+    frame = np.full((60, 60, 3), 20, np.uint8)
+    assert brightness(simulate_dark(frame, 90, np.random.default_rng(0))) < 25
