@@ -1,0 +1,11 @@
+{
+  "weights": "data/night_s_e12.pt",
+  "split": "test",
+  "scenes": "all",
+  "imgsz": 640,
+  "precision": 0.9198,
+  "recall": 0.8184,
+  "AP50": 0.8996,
+  "AP50-95": 0.5147,
+  "ms_per_image": 5.89
+}
