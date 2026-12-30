@@ -164,3 +164,23 @@ not help. The teacher's scores are not comparable with camera-only results.
 
 The gap between the two shows how much of the remaining error is information the normal camera does
 not capture.
+
+## 10. Merging the model's overlapping guesses
+
+No training here, only what happens to the boxes afterwards. YOLO26s with the signed map, scored on two
+separate groups of streets that each model never trained on. Numbers are AP50 / AP50-95.
+
+| Rule | Scenes 05, 12, 18 | Scenes 03, 07, 13, 16 |
+|---|---|---|
+| Keep the surest box, overlap limit 0.7 (standard scoring) | 92.4 / 47.9 | 87.4 / 48.2 |
+| Overlap limit 0.6 | 92.5 / 47.3 | 87.9 / 47.8 |
+| Overlap limit 0.8 | 91.6 / 48.0 | 86.3 / 48.3 |
+| Average the guesses that agree (0.8) | 92.4 / 47.9 | 87.3 / 48.2 |
+| Average, plus a mirrored copy of the photo | 92.6 / **48.3** | 87.3 / **48.6** |
+
+Averaging alone does nothing. With a mirrored copy it adds about 0.4 points of AP50-95 in both groups,
+at twice the running time. Any result that uses it will say so, because the published models are
+scored on one look.
+
+The live tools use Ultralytics' prediction default of 0.5 for overlaps, while scoring uses 0.7. That
+costs about a point of AP50-95 but gives fewer double boxes on screen.
