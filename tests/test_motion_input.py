@@ -1,6 +1,7 @@
+import cv2
 import numpy as np
 
-from nightwatch.motion_input import MotionMap, PhotoHSV, median_of, stack
+from nightwatch.motion_input import MotionMap, PhotoHSV, camera_shift, median_of, stack
 
 
 def scene(x=None, base=12, person=7, size=(120, 160)):
@@ -51,3 +52,39 @@ def test_video_keeps_one_background_frame_per_second():
     for k in range(75):  # three seconds at 25 frames per second
         m(scene(), k / 25)
     assert len(m.past) == 3
+
+
+def street(shift=0):
+    """A textured dark street, optionally seen by a camera that moved sideways."""
+    big = cv2.GaussianBlur(np.random.default_rng(1).normal(0, 1, (240, 400)), (0, 0), 3)
+    return 15 + 25 * big[:, 40 + shift:360 + shift]
+
+
+def grey3(im):
+    return np.clip(np.dstack([im] * 3), 0, 255).astype(np.uint8)
+
+
+def test_signed_map_survives_headlights_and_still_shows_people():
+    dark = street()
+    yy, xx = np.mgrid[0:240, 0:320]
+    lit = dark * (1 + 5 * np.exp(-((xx - 230) ** 2 + (yy - 120) ** 2) / (2 * 90**2)))
+    lit[90:150, 60:80] = 4  # a dark figure walks in, away from the light
+    strength = {}
+    for style in ("plain", "signed"):
+        m = MotionMap(style=style)
+        for _ in range(4):
+            m(grey3(dark))
+        strength[style] = np.abs(m(grey3(lit)).astype(int) - m.empty)
+    road, person = np.s_[90:150, 200:260], np.s_[90:150, 60:80]
+    assert strength["plain"].max() == 0  # wiped: the light is mistaken for a moving camera
+    assert strength["signed"][person].mean() > 2.5 * strength["signed"][road].mean()
+
+
+def test_small_camera_shake_is_lined_up():
+    x, y, _ = camera_shift(np.float32(street()), np.float32(street(shift=6)))
+    assert abs(x + 6) < 0.5 and abs(y) < 0.5
+    m = MotionMap(style="signed")
+    for _ in range(4):
+        m(grey3(street()))
+    shaken = np.abs(m(grey3(street(shift=6))).astype(int) - 128)[:, 20:-20]
+    assert len(m.past) == 5 and shaken.mean() < 12
