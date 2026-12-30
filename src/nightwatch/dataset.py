@@ -120,7 +120,7 @@ def build(llvip: pathlib.Path, out: pathlib.Path, max_side: int | None = None,
 
 
 def make_fold(data, scenes, name) -> pathlib.Path:
-    """Hold out other scenes instead, without copying images.
+    """Hold out other scenes instead, without copying images. No scenes means train on all.
 
     Three validation scenes can miss a problem that only some streets have. This writes
     a dataset file that trains on every other non-test scene and validates on `scenes`.
@@ -128,7 +128,8 @@ def make_fold(data, scenes, name) -> pathlib.Path:
     data = pathlib.Path(data).resolve()
     images = [f for part in ("train", "val") for f in sorted((data / "images" / part).iterdir())]
     lists = {"train": [f for f in images if scene_of(f.stem) not in scenes],
-             "val": [f for f in images if scene_of(f.stem) in scenes]}
+             # with nothing held out, validation only shows that training runs, not how good it is
+             "val": [f for f in images if scene_of(f.stem) in (scenes or VAL_SCENES)]}
     if not lists["train"] or not lists["val"]:
         raise ValueError(f"scenes {scenes} leave a part empty")
     for part, files in lists.items():

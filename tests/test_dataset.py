@@ -46,3 +46,7 @@ def test_fold_holds_out_whole_scenes_and_never_touches_test(tmp_path):
     assert val.count("/03") == 2 and "/03" not in train
     assert "050001" in train and "190001" not in train + val
     assert "channels: 4" in text and "test:" not in text
+
+    make_fold(tmp_path, (), "everything")
+    train = (tmp_path / "everything_train.txt").read_text()
+    assert train.count("\n") == 4 and "190001" not in train
