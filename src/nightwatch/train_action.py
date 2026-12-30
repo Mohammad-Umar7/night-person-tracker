@@ -7,7 +7,6 @@ import torch
 
 from .action import ACTIONS, FRAMES, RATE, SIZE, STORE, hold_out, network, pick_frames, to_tensor
 
-
 BACKWARDS = {"Walk": "Walk", "Run": "Run", "Sit": "Stand", "Stand": "Sit"}
 
 
