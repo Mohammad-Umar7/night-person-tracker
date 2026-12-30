@@ -9,8 +9,13 @@ SETTINGS = {
 }
 
 
-def trainer_for(channels):
+def trainer_for(channels, teacher_set=None):
     """Motion models need their own trainer, also when an interrupted run continues."""
+    if teacher_set:
+        from .teacher import TeacherTrainer
+
+        TeacherTrainer.teacher_set = pathlib.Path(teacher_set).resolve()
+        return {"trainer": TeacherTrainer}
     if channels != 4:
         return {}
     from .motion_input import MotionTrainer
@@ -19,18 +24,20 @@ def trainer_for(channels):
 
 
 def train(weights, data, epochs=15, imgsz=640, batch=16, workers=4, name="night", device=0, resume=False,
-          fraction=1.0, patience=None):
+          fraction=1.0, patience=None, teacher=None, teacher_set=None):
     from ultralytics import YOLO
 
     project = pathlib.Path("runs").resolve()
     if resume:
         model = YOLO(project / name / "weights" / "last.pt")
-        model.train(resume=True, **trainer_for(model.model.model[0].conv.in_channels))
+        model.train(resume=True, **trainer_for(model.model.model[0].conv.in_channels, teacher_set))
     else:
         model = YOLO(weights)
         settings = SETTINGS | ({"patience": patience} if patience else {})
+        if teacher:
+            settings["distill_model"] = str(pathlib.Path(teacher).resolve())
         channels = 4 if "channels: 4" in pathlib.Path(data).read_text() else 3
         model.train(data=str(pathlib.Path(data).resolve()), epochs=epochs, imgsz=imgsz, batch=batch,
                     workers=workers, device=device, project=str(project), name=name, exist_ok=False,
-                    plots=True, fraction=fraction, **trainer_for(channels), **settings)
+                    plots=True, fraction=fraction, **trainer_for(channels, teacher_set), **settings)
     return {"best": str(pathlib.Path(model.trainer.best)), "epochs_run": model.trainer.epoch + 1}
