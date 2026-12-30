@@ -19,6 +19,7 @@ from remote_zip import RemoteFile, resolve
 IMAGES = "1VTlT3Y7e1h-Zsne4zahjx5q0TK2ClMVv"
 VIDEOS = "1a0zNvj1mBh1v_HFWJ43LFbNEq8YLXB9-"
 MOT17 = "https://motchallenge.net/data/MOT17.zip"
+ARID = "1s1fenc8fDEXCIHFDv_eI0Fa42xisff3w"
 CHUNK = 8 << 20
 local = threading.local()
 
@@ -94,7 +95,7 @@ def fetch(source, wanted, tmp, out, workers):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("what", choices=["images", "videos", "mot"])
+    p.add_argument("what", choices=["images", "videos", "mot", "actions"])
     p.add_argument("--videos", nargs="*", default=["02", "05", "06"])
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--data", type=pathlib.Path, default=pathlib.Path("data"))
@@ -105,6 +106,9 @@ def main():
     elif a.what == "mot":
         keep = ("MOT17/train/MOT17-04-FRCNN/", "MOT17/train/MOT17-10-FRCNN/")
         fetch(MOT17, lambda n: n.startswith(keep), a.data / "downloads/mot.part", a.data, min(a.workers, 4))
+    elif a.what == "actions":
+        keep = tuple(f"clips_v1/{c}/" for c in ("Walk", "Run", "Sit", "Stand"))
+        fetch(ARID, lambda n: n.startswith(keep), a.data / "downloads/arid.part", a.data / "arid", a.workers)
     else:
         names = {f"LLVIP_raw_data/LLVIP_raw_videos/visible/{v}.mp4" for v in a.videos}
         names.add("LLVIP_raw_data/LLVIP_raw_videos/README.md")
