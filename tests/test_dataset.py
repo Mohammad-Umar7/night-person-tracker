@@ -26,7 +26,7 @@ def test_missing_size_is_an_error():
 
 
 def test_validation_uses_whole_scenes():
-    scene = sorted(VAL_SCENES)[0]
+    scene = min(VAL_SCENES)
     assert split_of("train", scene + "0001") == split_of("train", scene + "0400") == "val"
     assert split_of("train", "010001") == "train"
     assert split_of("test", "190001") == "test"
