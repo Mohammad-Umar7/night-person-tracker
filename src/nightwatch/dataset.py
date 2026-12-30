@@ -106,7 +106,7 @@ def build(llvip: pathlib.Path, out: pathlib.Path, max_side: int | None = None,
         for src, dst, _ in jobs:
             scenes.setdefault((src.parent.name, scene_of(src.stem)), []).append((src, dst))
         work = sorted(((s, max_side or 640, motion) for s in scenes.values()), key=lambda j: -len(j[0]))
-        with ProcessPoolExecutor(5) as pool:
+        with ProcessPoolExecutor(3) as pool:
             list(pool.map(_motion_scene, work))
     else:
         with ThreadPoolExecutor(8) as pool:
