@@ -9,7 +9,7 @@ from .lowlight import TemporalDenoiser, brighten, simulate_dark
 from .mot import read_sequence, score
 
 
-def benchmark(folder, weights, light=None, enhance=False, imgsz=960, frames=None, device=0):
+def benchmark(folder, weights, light=None, enhance=False, imgsz=None, frames=None, device=0):
     images, truth, fps = read_sequence(folder)
     images = images[:frames]
     model, denoise, rng = Detector(weights, imgsz, device), TemporalDenoiser(), np.random.default_rng(0)

@@ -45,7 +45,7 @@ def track_clip(model, path):
             "found": found, "tracks": tracks}
 
 
-def run_split(folder, weights, part, actions, imgsz=640, device=0, limit=None):
+def run_split(folder, weights, part, actions, imgsz=None, device=0, limit=None):
     model, out = Detector(weights, imgsz, device), []
     clips = read_split(folder, part, actions)
     if limit and len(clips) > limit:  # spread evenly over all scenes and actions

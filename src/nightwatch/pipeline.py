@@ -40,7 +40,7 @@ class Writer:
             self.cv.release()
 
 
-def run(source, weights, out, start=0.0, seconds=None, imgsz=960, enhance=False, device=0):
+def run(source, weights, out, start=0.0, seconds=None, imgsz=None, enhance=False, device=0):
     """Track people in `source`; save an annotated video and a JSON log of every box."""
     model, out = Detector(weights, imgsz, device), pathlib.Path(out)
     cap = cv2.VideoCapture(str(source))

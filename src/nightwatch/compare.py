@@ -54,7 +54,7 @@ def panel(model, frame, title, conf, time):
     return np.vstack([head, out]), len(boxes)
 
 
-def compare(sources, before, after, out, conf=0.4, imgsz=640, fps=4.0, limit=150, match="*.jpg"):
+def compare(sources, before, after, out, conf=0.4, imgsz=None, fps=4.0, limit=150, match="*.jpg"):
     a, b = Detector(before, imgsz), Detector(after, imgsz)
     out, writer, n, light, found = pathlib.Path(out), None, 0, [], [0, 0]
     out.parent.mkdir(parents=True, exist_ok=True)
