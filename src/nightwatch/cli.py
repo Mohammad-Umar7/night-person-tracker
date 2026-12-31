@@ -37,6 +37,7 @@ def main(argv=None):
     t.add_argument("--seconds", type=float, help="how much to process")
     t.add_argument("--imgsz", type=int, help="picture size, normally the one the model was trained on")
     t.add_argument("--enhance", action="store_true", help="denoise and brighten first")
+    t.add_argument("--action", type=pathlib.Path, help="trained action network, to name what people do")
     t.add_argument("--device", default="0", help="GPU number, or cpu")
 
     f = sub.add_parser("train", help="fine-tune on the night images")
@@ -181,7 +182,7 @@ def main(argv=None):
     else:
         from .pipeline import run
 
-        result = run(a.source, a.weights, a.out, a.start, a.seconds, a.imgsz, a.enhance, a.device)
+        result = run(a.source, a.weights, a.out, a.start, a.seconds, a.imgsz, a.enhance, a.device, a.action)
     if getattr(a, "save", None):
         a.save.parent.mkdir(parents=True, exist_ok=True)
         a.save.write_text(json.dumps(result, indent=2) + "\n")
