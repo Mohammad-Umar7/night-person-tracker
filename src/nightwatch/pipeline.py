@@ -40,8 +40,11 @@ class Writer:
             self.cv.release()
 
 
-def run(source, weights, out, start=0.0, seconds=None, imgsz=None, enhance=False, device=0):
-    """Track people in `source`; save an annotated video and a JSON log of every box."""
+def run(source, weights, out, start=0.0, seconds=None, imgsz=None, enhance=False, device=0, action=None):
+    """Track people in `source`; save an annotated video and a JSON log of every box.
+
+    `action` is the file of a trained action network. Without it, motion comes from speed alone.
+    """
     model, out = Detector(weights, imgsz, device), pathlib.Path(out)
     cap = cv2.VideoCapture(str(source))
     if not cap.isOpened():
@@ -49,6 +52,11 @@ def run(source, weights, out, start=0.0, seconds=None, imgsz=None, enhance=False
     fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
     cap.set(cv2.CAP_PROP_POS_FRAMES, int(start * fps))
     out.parent.mkdir(parents=True, exist_ok=True)
+    reader = None
+    if action:
+        from .live_action import ActionReader
+
+        reader = ActionReader(action, "cpu" if str(device) == "cpu" else f"cuda:{device}")
     motion, denoise, writer, log, n, t0 = MotionAnalyzer(), TemporalDenoiser(), None, [], 0, time.time()
     while seconds is None or n < seconds * fps:
         ok, frame = cap.read()
@@ -58,11 +66,12 @@ def run(source, weights, out, start=0.0, seconds=None, imgsz=None, enhance=False
             frame = brighten(denoise(frame))
         ids, boxes, scores, _ = model.track(frame, n / fps)
         tracks = motion.update(n / fps, ids, boxes)
+        doing = reader.update(n / fps, frame, ids, boxes) if reader else {}
         for i, b, c in zip(ids, boxes, scores):
             log.append({"frame": n, "id": i, "box": [round(v, 1) for v in b], "conf": round(c, 3),
-                        "state": tracks[i].state, "speed": round(tracks[i].speed, 2)})
+                        "state": doing.get(i, tracks[i].state), "speed": round(tracks[i].speed, 2)})
         writer = writer or Writer(out, (frame.shape[1], frame.shape[0]), fps)
-        writer.write(draw(frame, boxes, tracks, ids))
+        writer.write(draw(frame, boxes, tracks, ids, actions=doing))
         n += 1
     cap.release()
     if not writer:
