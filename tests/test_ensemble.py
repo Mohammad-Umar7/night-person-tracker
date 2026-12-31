@@ -44,11 +44,19 @@ def test_nothing_found():
     assert boxes.shape == (0, 4) and len(scores) == 0
 
 
-def test_only_one_box_can_claim_a_person():
-    ok = matches([A, [11, 10, 31, 50]], [A])
+def test_the_surest_box_gets_the_credit_even_if_another_fits_better():
+    ok = matches([[14, 10, 34, 50], A], [A])
     assert ok[:, 0].tolist() == [True, False]
-    assert ok[0].all()
+    # too loose for the strictest level, so there the second box counts
+    assert ok[:, -1].tolist() == [False, True]
     assert not matches([], [A]).size
+
+
+def test_order_of_the_boxes_does_not_change_the_score():
+    truth, boxes = [np.array([A, B], float)], np.array([A, [14, 10, 34, 50], B], float)
+    sure = np.array([0.5, 0.9, 0.7])
+    turned = [(boxes[::-1], sure[::-1])]
+    assert score([(boxes, sure)], truth) == pytest.approx(score(turned, truth))
 
 
 def test_perfect_and_half_right_scores():
