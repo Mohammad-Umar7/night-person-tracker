@@ -1,0 +1,40 @@
+{
+  "split": "test",
+  "photos": 3463,
+  "nms": 0.7,
+  "overlap": 0.6,
+  "alone": {
+    "data/final_medium.pt": {
+      "looks": 1,
+      "AP50": 0.9232,
+      "AP50-95": 0.5548
+    },
+    "data/final_large.pt": {
+      "looks": 1,
+      "AP50": 0.9315,
+      "AP50-95": 0.5527
+    }
+  },
+  "mirrored": {
+    "data/final_medium.pt": {
+      "looks": 2,
+      "AP50": 0.9264,
+      "AP50-95": 0.5601
+    },
+    "data/final_large.pt": {
+      "looks": 2,
+      "AP50": 0.9338,
+      "AP50-95": 0.5598
+    }
+  },
+  "combined": {
+    "looks": 2,
+    "AP50": 0.9325,
+    "AP50-95": 0.566
+  },
+  "combined_mirrored": {
+    "looks": 4,
+    "AP50": 0.937,
+    "AP50-95": 0.5707
+  }
+}
