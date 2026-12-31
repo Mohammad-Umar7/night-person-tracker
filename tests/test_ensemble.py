@@ -1,7 +1,21 @@
+from types import SimpleNamespace
+
+import cv2
 import numpy as np
 import pytest
+import torch
 
-from nightwatch.ensemble import ensemble, fuse, ious, matches, mirror_boxes, read_labels, score
+from nightwatch.ensemble import (
+    add_border,
+    ensemble,
+    fuse,
+    ious,
+    look,
+    matches,
+    mirror_boxes,
+    read_labels,
+    score,
+)
 
 A, B = [10, 10, 30, 50], [100, 10, 120, 50]
 
@@ -83,3 +97,28 @@ def test_different_photos_are_refused(tmp_path):
         ensemble(["x.pt", "y.pt"], [tmp_path / "a", tmp_path / "b"], "val")
     with pytest.raises(ValueError, match="one dataset"):
         ensemble(["x.pt"], [tmp_path / "a", tmp_path / "b"], "val")
+
+
+def test_border_goes_around_all_channels():
+    out = add_border(np.zeros((10, 20, 4), np.uint8), 3)
+    assert out.shape == (16, 26, 4)
+    assert (out[0] == 114).all() and (out[3:13, 3:23] == 0).all()
+
+
+class Bright:
+    """A stand-in for a model: puts one box around the white square."""
+
+    def predict(self, photos, **_):
+        for p in photos:
+            y, x = np.where(p[..., 0] == 255)
+            box = torch.tensor([[x.min(), y.min(), x.max() + 1, y.max() + 1]], dtype=torch.float32)
+            yield SimpleNamespace(boxes=SimpleNamespace(xyxy=box, conf=torch.tensor([0.9])))
+
+
+@pytest.mark.parametrize("mirror", [False, True])
+def test_a_look_gives_boxes_in_the_original_photo(tmp_path, mirror):
+    photo = np.zeros((80, 100, 4), np.uint8)
+    photo[20:40, 10:30] = 255
+    cv2.imwrite(str(tmp_path / "a.png"), photo)
+    (boxes, scores), = look(Bright(), [tmp_path / "a.png"], np.array([200, 160]), 100, mirror)
+    assert boxes.tolist() == [[20, 40, 60, 80]] and scores.tolist() == pytest.approx([0.9])
