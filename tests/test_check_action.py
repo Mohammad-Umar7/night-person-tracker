@@ -20,7 +20,7 @@ def test_people_seen_too_briefly_have_no_speed():
 
 
 def test_tally_leaves_out_unclear_people():
-    speeds = {(1, 1): 0.0, (1, 2): 1.0, (1, 3): 0.2, (2, 1): 0.0}
+    speeds = {(1, 1): 0.0, (1, 2): 1.0, (1, 3): 0.1, (2, 1): 0.0}
     out = tally(speeds, {(1, 1): "still", (1, 2): "walking", (1, 3): "running", (2, 1): "walking", (9, 9): "still"})
     assert out["still"] == {"right": 0.5, "labels": {"still": 1, "walking": 1}}
     assert out["walking"] == {"right": 1.0, "labels": {"walking": 1}}
