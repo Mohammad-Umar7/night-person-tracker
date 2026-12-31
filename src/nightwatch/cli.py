@@ -67,6 +67,15 @@ def main(argv=None):
     e.add_argument("--darkest", action="store_true", help="only the three darkest test scenes")
     e.add_argument("--save", type=pathlib.Path, help="write the scores to this JSON file")
 
+    g = sub.add_parser("ensemble", help="score mirrored looks or several models together")
+    g.add_argument("--weights", nargs="+", required=True)
+    g.add_argument("--folders", nargs="+", type=pathlib.Path, required=True, help="prepared data for each model")
+    g.add_argument("--split", choices=["val", "test"], default="val")
+    g.add_argument("--mirror", action="store_true", help="every model also looks at a mirrored copy")
+    g.add_argument("--nms", type=float, default=0.7, help="overlap at which one model drops double boxes")
+    g.add_argument("--overlap", type=float, default=0.6, help="overlap at which two looks mean the same person")
+    g.add_argument("--save", type=pathlib.Path, help="write the scores to this JSON file")
+
     b = sub.add_parser("bench", help="score tracking on a labelled MOT17 sequence")
     b.add_argument("--sequence", type=pathlib.Path, default=pathlib.Path("data/MOT17/train/MOT17-04-FRCNN"))
     b.add_argument("--weights", default="yolo26s.pt")
@@ -139,6 +148,10 @@ def main(argv=None):
 
         result = evaluate(a.weights, a.data, a.split, a.imgsz, workers=a.workers,
                           scenes=DARKEST if a.darkest else None)
+    elif a.cmd == "ensemble":
+        from .ensemble import ensemble
+
+        result = ensemble(a.weights, a.folders, a.split, a.mirror, a.nms, a.overlap)
     elif a.cmd == "compare":
         from .compare import compare
 
