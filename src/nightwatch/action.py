@@ -14,9 +14,10 @@ import torch
 
 from .lowlight import brighten
 
-ACTIONS = ("Walk", "Run", "Sit", "Stand")
+FILMED = ("Walk", "Run", "Sit", "Stand")  # the ARID actions we use
+ACTIONS = (*FILMED, "Still")
 # in ARID, Sit and Stand are the act of sitting down and getting up, not staying that way
-SHOWN = {"Walk": "walking", "Run": "running", "Sit": "sitting down", "Stand": "standing up"}
+SHOWN = {"Walk": "walking", "Run": "running", "Sit": "sitting down", "Stand": "standing up", "Still": "still"}
 FRAMES, RATE, STORE, SIZE = 16, 15.0, 128, 112
 MEAN = torch.tensor([0.43216, 0.394666, 0.37645]).view(3, 1, 1, 1)
 STD = torch.tensor([0.22803, 0.22145, 0.216989]).view(3, 1, 1, 1)
@@ -69,8 +70,24 @@ def hold_out(names, every=4):
     return [n for n in names if n not in set(val)], val
 
 
+def seconds_of(frames, fps, found, every=0.25):
+    """Cut a clip into overlapping pieces of about a second, the way the live tracker sees it.
+
+    `found` maps frame number to box. The square is placed again for every piece, so a person
+    crossing the whole picture still fills most of it. Returns (pieces, frames, height, width, BGR).
+    """
+    h, w = frames[0].shape[:2]
+    room, pieces = max((len(frames) - 1) / fps - (FRAMES - 1) / RATE, 0), []
+    for start in np.arange(0, room + 1e-6, every):
+        pick = pick_frames(len(frames), fps, start * fps)
+        near = [b for n, b in found.items() if pick[0] <= n <= pick[-1]] or list(found.values())
+        where = window(near, (h, w)) if near else ((w - h) / 2, 0, h)
+        pieces.append(np.stack([cut(frames[n], where) for n in pick]))
+    return np.stack(pieces)
+
+
 def store_crops(clips, detector, out, step=5):
-    """Find the person in every few frames of each clip and save the cut-out frames."""
+    """Find the person in every few frames of each clip and save the cut-out pieces."""
     out = pathlib.Path(out)
     out.mkdir(parents=True, exist_ok=True)
     index = {}
@@ -81,14 +98,27 @@ def store_crops(clips, detector, out, step=5):
             frames.append(got[1])
         cap.release()
         detector.reset()
-        boxes = []
+        found = {}
         for n in range(0, len(frames), step):
-            found, scores = detector.predict(frames[n], n / fps, conf=0.2)
+            boxes, scores = detector.predict(frames[n], n / fps, conf=0.2)
             if scores:
-                boxes.append(found[int(np.argmax(scores))])
-        h, w = frames[0].shape[:2]
-        where = window(boxes, (h, w)) if boxes else ((w - h) / 2, 0, h)
-        np.save(out / f"{path.stem}.npy", np.stack([cut(brighten(f), where) for f in frames]))
-        index[path.stem] = {"action": action, "fps": fps, "found": len(boxes)}
+                found[n] = boxes[int(np.argmax(scores))]
+        pieces = seconds_of([brighten(f) for f in frames], fps, found)
+        np.save(out / f"{path.stem}.npy", pieces)
+        index[path.stem] = {"action": action, "fps": fps, "found": len(found), "pieces": len(pieces)}
     (out / "index.json").write_text(json.dumps(index))
     return index
+
+
+def freeze(frame, rng, size=SIZE):
+    """A second of somebody standing still, made from one frame.
+
+    ARID has no such clips. Sensor noise changes from frame to frame and nobody stands
+    perfectly still, so both are added: fresh noise, and a drift of a few pixels.
+    """
+    room = frame.shape[0] - size
+    at = rng.uniform(0, room, 2)[None] + np.linspace(0, 1, FRAMES)[:, None] * rng.uniform(-3, 3, 2)[None]
+    at = np.clip(np.rint(at), 0, room).astype(int)
+    held = np.stack([frame[y:y + size, x:x + size] for y, x in at]).astype(np.float32)
+    noise = rng.standard_normal(held.shape, dtype=np.float32) * rng.uniform(1, 10)
+    return np.clip(held + noise, 0, 255).astype(np.uint8)
