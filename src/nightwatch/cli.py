@@ -49,7 +49,13 @@ def main(argv=None):
     f.add_argument("--teacher", type=pathlib.Path, help="weights of a photo + thermal model to learn from")
     f.add_argument("--teacher-set", type=pathlib.Path, help="folder made by teacher-set")
     f.add_argument("--set", nargs="*", default=[], metavar="NAME=VALUE", help="change training settings")
+    f.add_argument("--keep-passes", action="store_true", help="save every pass, to average them later")
     f.add_argument("--resume", action="store_true", help="continue an interrupted run")
+
+    v = sub.add_parser("average", help="average the last passes of a training run")
+    v.add_argument("run", type=pathlib.Path, help="for example runs/night")
+    v.add_argument("--passes", type=int, default=4)
+    v.add_argument("--out", type=pathlib.Path, required=True)
 
     e = sub.add_parser("eval", help="score a detector on the night test images")
     e.add_argument("--weights", default="yolo26s.pt")
@@ -120,7 +126,12 @@ def main(argv=None):
         from .train import read_overrides, train
 
         result = train(a.weights, a.data, a.epochs, a.imgsz, a.batch, name=a.name, resume=a.resume,
-                       teacher=a.teacher, teacher_set=a.teacher_set, overrides=read_overrides(a.set))
+                       teacher=a.teacher, teacher_set=a.teacher_set, overrides=read_overrides(a.set),
+                       keep_passes=a.keep_passes)
+    elif a.cmd == "average":
+        from .average import average, last_passes
+
+        result = average(last_passes(a.run / "weights", a.passes), a.out)
     elif a.cmd == "eval":
         from .evaluate import DARKEST, evaluate
 

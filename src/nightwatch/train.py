@@ -40,7 +40,7 @@ def read_overrides(pairs):
 
 def train(weights, data, epochs=15, imgsz=640, batch=16, workers=4, name="night", device=0, resume=False,
           fraction=1.0, patience=None, teacher=None, teacher_set=None,
-          overrides=None):
+          overrides=None, keep_passes=False):
     from ultralytics import YOLO
 
     project = pathlib.Path("runs").resolve()
@@ -55,5 +55,5 @@ def train(weights, data, epochs=15, imgsz=640, batch=16, workers=4, name="night"
         channels = 4 if "channels: 4" in pathlib.Path(data).read_text() else 3
         model.train(data=str(pathlib.Path(data).resolve()), epochs=epochs, imgsz=imgsz, batch=batch,
                     workers=workers, device=device, project=str(project), name=name, exist_ok=False,
-                    plots=True, fraction=fraction, **trainer_for(channels, teacher_set), **settings)
+                    plots=True, fraction=fraction, save_period=1 if keep_passes else -1, **trainer_for(channels, teacher_set), **settings)
     return {"best": str(pathlib.Path(model.trainer.best)), "epochs_run": model.trainer.epoch + 1}
