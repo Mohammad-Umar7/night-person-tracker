@@ -275,5 +275,6 @@ These numbers come from `nightwatch ensemble`, which gives the same score as `ni
 single model to within 0.1 points (55.48% here against 55.41% for the medium model).
 
 **Next, decided before training it:** one large model at 960 px with the same recipe. Both changes helped
-on their own on the practice streets. It will be run on the official test once and listed here, whatever
+on their own on the practice streets. It trains with 3 photos per step instead of 4, because 4 do not fit
+safely in 8 GB of graphics memory. It will be run on the official test once and listed here, whatever
 it scores.
