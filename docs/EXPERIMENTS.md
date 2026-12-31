@@ -232,3 +232,9 @@ It takes 23 ms per photo on an RTX 4070 Laptop GPU.
 The final model differs from the first in four ways at once (movement, size, resolution, training
 streets), so this table does not say how much each one adds. Experiments 1 to 11 do that on the
 practice streets.
+
+**Against published scores.** Before this test the best normal-camera results we knew were 91.9% AP50 and
+54.7% AP50-95, and the final model is above both. A wider search afterwards found a higher one on the
+same official split: RT-DETR with 92.5% and 55.9%, a baseline in the SA-DETR paper. That is now the
+score to beat. The next model is again chosen on the practice streets only, and every model that is run
+on the official test will be listed here, not just the best one.
