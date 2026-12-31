@@ -115,6 +115,12 @@ def main(argv=None):
     n.add_argument("--crops", type=pathlib.Path, required=True)
     n.add_argument("--out", type=pathlib.Path, default=pathlib.Path("runs/action.pt"))
     n.add_argument("--epochs", type=int, default=20)
+
+    o = sub.add_parser("action-check", help="check still and walking labels on a labelled MOT17 street")
+    o.add_argument("--sequence", type=pathlib.Path, default=pathlib.Path("data/MOT17/train/MOT17-04-FRCNN"))
+    o.add_argument("--action", type=pathlib.Path, default=pathlib.Path("runs/action.pt"))
+    o.add_argument("--frames", type=int, help="only the first N frames")
+    o.add_argument("--save", type=pathlib.Path, help="write the scores to this JSON file")
     a = p.parse_args(argv)
 
     if a.cmd == "prepare":
@@ -164,6 +170,10 @@ def main(argv=None):
 
         index = store_crops(read_split(a.folder, a.part, FILMED), Detector(a.weights, device=a.device), a.out)
         result = {"clips": len(index), "without_person": sum(v["found"] == 0 for v in index.values())}
+    elif a.cmd == "action-check":
+        from .check_action import check
+
+        result = check(a.sequence, a.action, a.frames)
     elif a.cmd == "action-train":
         from .train_action import train as train_action
 
