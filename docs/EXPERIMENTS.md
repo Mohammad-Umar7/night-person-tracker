@@ -184,3 +184,30 @@ scored on one look.
 
 The live tools use Ultralytics' prediction default of 0.5 for overlaps, while scoring uses 0.7. That
 costs about a point of AP50-95 but gives fewer double boxes on screen.
+
+## 11. Mixing photos to the end, and averaging passes
+
+The larger models dropped by about a point of AP50-95 when training stopped mixing photos together
+(mosaic) for its last three passes. To test that, the 960 px medium model was continued from its pass
+9 for three passes with mixing left on.
+
+| Continued from pass 9 | Pass 1 | Pass 2 | Pass 3 |
+|---|---|---|---|
+| Mixing stops (original run) | 47.1 | 47.6 | 47.7 |
+| Mixing stays on | 47.5 | 47.7 | 47.5 |
+
+**No real difference.** Pass 9 (48.4) was partly a lucky pass, so the best-pass scores in experiments
+1 to 9 are flattering by up to a point. The typical level of this model is nearer 47.7.
+
+Averaging the weights of several passes gives a steadier model:
+
+| 960 px medium | AP50 | AP50-95 |
+|---|---|---|
+| Pass 9 (picked with these streets) | 93.1 | 48.4 |
+| Pass 12 | 93.3 | 47.7 |
+| Passes 9 and 12 averaged | 93.3 | 48.2 |
+| The same plus the last pass with mixing on | **93.4** | 48.2 |
+
+The single passes in the last row average 47.8. The final model learns from every training street, so
+there are no unseen streets left to pick a pass with. It uses the average of its last four passes, a
+number fixed before the official test.
