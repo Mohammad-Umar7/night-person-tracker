@@ -56,19 +56,19 @@ def fuse(looks, overlap=0.6, floor=0.005):
 
 
 def matches(boxes, truth):
-    """For each box and overlap level: is it a labelled person that no better box has claimed?"""
+    """For each box and overlap level: does it get the credit for a labelled person?
+
+    `boxes` go from surest to least sure. As in the normal scoring, each box may only claim the
+    person it overlaps most, and the surest box that claims a person gets the credit.
+    """
     ok = np.zeros((len(boxes), len(LEVELS)), bool)
     if not len(boxes) or not len(truth):
         return ok
     m = ious(truth, boxes)
+    best, overlap = m.argmax(0), m.max(0)
     for k, level in enumerate(LEVELS):
-        t, b = np.where(m >= level)
-        order = np.argsort(-m[t, b], kind="stable")
-        t, b = t[order], b[order]
-        first = np.sort(np.unique(b, return_index=True)[1])
-        t, b = t[first], b[first]
-        first = np.unique(t, return_index=True)[1]
-        ok[b[first], k] = True
+        claims = np.flatnonzero(overlap >= level)
+        ok[claims[np.unique(best[claims], return_index=True)[1]], k] = True
     return ok
 
 
@@ -76,8 +76,9 @@ def score(found, truth):
     """AP50 and AP50-95, with the same curve and averaging as the normal scoring."""
     from ultralytics.utils.metrics import ap_per_class
 
-    hits = np.concatenate([matches(b, t) for (b, _), t in zip(found, truth, strict=True)])
-    sure = np.concatenate([c for _, c in found])
+    order = [np.argsort(-c, kind="stable") for _, c in found]
+    hits = np.concatenate([matches(b[o], t) for (b, _), o, t in zip(found, order, truth, strict=True)])
+    sure = np.concatenate([c[o] for (_, c), o in zip(found, order)])
     ap = ap_per_class(hits, sure, np.zeros(len(sure)), np.zeros(sum(map(len, truth))))[5]
     return float(ap[0, 0]), float(ap[0].mean())
 
