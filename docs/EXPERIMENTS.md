@@ -211,3 +211,24 @@ Averaging the weights of several passes gives a steadier model:
 The single passes in the last row average 47.8. The final model learns from every training street, so
 there are no unseen streets left to pick a pass with. It uses the average of its last four passes, a
 number fixed before the official test.
+
+## 12. Final model on the official test
+
+YOLO26m, 960 px, photo plus signed motion map, trained on all 19 training streets for 12 passes, last
+four passes averaged. The recipe was fixed on the practice streets first. The test streets were used
+once for this model, after training, with standard single-look scoring.
+
+| Test streets | Model | Precision | Recall | AP50 | AP50-95 |
+|---|---|---|---|---|---|
+| All (3,463 photos) | Pretrained YOLO26s | 89.2% | 71.7% | 79.6% | 44.1% |
+| All | First night model, photo only | 92.0% | 81.8% | 90.0% | 51.5% |
+| All | **Final model** | 91.5% | **87.2%** | **92.3%** | **55.4%** |
+| Three darkest | Pretrained YOLO26s | 86.9% | 61.6% | 71.7% | 38.1% |
+| Three darkest | First night model, photo only | 90.3% | 76.5% | 85.5% | 46.3% |
+| Three darkest | **Final model** | 88.6% | **83.6%** | **89.4%** | **51.9%** |
+
+It takes 23 ms per photo on an RTX 4070 Laptop GPU.
+
+The final model differs from the first in four ways at once (movement, size, resolution, training
+streets), so this table does not say how much each one adds. Experiments 1 to 11 do that on the
+practice streets.
