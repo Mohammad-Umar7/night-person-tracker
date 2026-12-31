@@ -56,7 +56,7 @@ varied photos is planned for everyday use.
 ## How it works
 
 1. **Detect**: YOLO26, starting from pretrained weights and fine-tuned on night images. A fourth
-   input channel shows what moved, which helps where a person is almost as dark as the background
+   input channel shows what moved, which raised both scores in our tests
 2. **Track**: BoT-SORT, set up for a camera that does not move
 3. **Motion**: speed in body heights per second, so it works at any distance without calibration.
    A small video network that names actions (walking, running, sitting down, standing up, still) is
