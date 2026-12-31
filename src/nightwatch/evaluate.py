@@ -8,14 +8,17 @@ DARKEST = ("20", "23", "24")
 def scene_subset(data, split, scenes):
     """Write a dataset file that covers only the given scenes and return its path."""
     root = pathlib.Path(data).resolve().parent
-    images = sorted(p for p in (root / "images" / split).glob("*.jpg") if p.stem[:2] in scenes)
+    images = sorted(p for p in (root / "images" / split).iterdir() if p.stem[:2] in scenes)
     if not images:
         raise ValueError(f"no {split} images for scenes {scenes}")
     name = "-".join(scenes)
     (root / f"{split}_{name}.txt").write_text("".join(f"{p.as_posix()}\n" for p in images))
+    # keep the other lines: they say how many channels the images have and what the fourth one is
+    rest = [k for k in pathlib.Path(data).read_text().splitlines()
+            if not k.startswith(("path:", "train:", "val:", "test:"))]
     out = root / f"data_{split}_{name}.yaml"
-    out.write_text(f"path: {root.as_posix()}\ntrain: images/train\nval: images/val\n"
-                   f"test: {split}_{name}.txt\nnames:\n  0: person\n")
+    out.write_text("\n".join([f"path: {root.as_posix()}", "train: images/train", "val: images/val",
+                              f"test: {split}_{name}.txt", *rest]) + "\n")
     return out
 
 
