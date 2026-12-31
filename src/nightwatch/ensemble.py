@@ -10,6 +10,7 @@ import cv2
 import numpy as np
 
 LEVELS = np.linspace(0.5, 0.95, 10)
+BORDER = 16  # the normal scoring puts about this many grey pixels around a photo; it helps at the edges
 
 
 def ious(a, b):
@@ -91,23 +92,33 @@ def read_labels(image, size):
     return np.concatenate([rows[:, :2] - rows[:, 2:] / 2, rows[:, :2] + rows[:, 2:] / 2], 1) * np.tile(size, 2)
 
 
+def add_border(photo, width=BORDER):
+    """The photo with a plain grey edge, whatever its number of channels."""
+    h, w = photo.shape[:2]
+    out = np.full((h + 2 * width, w + 2 * width, *photo.shape[2:]), 114, photo.dtype)
+    out[width:width + h, width:width + w] = photo
+    return out
+
+
 def look(model, images, size, imgsz, mirror=False, nms=0.7, batch=8, device=0):
     """(boxes, scores) of one model for every photo, in pixels of `size` (width, height)."""
-    out, scale = [], np.tile(size, 2)
+    out = []
     with ThreadPoolExecutor(3) as pool:
         for i in range(0, len(images), batch):
             photos = list(pool.map(lambda f: cv2.imread(str(f), cv2.IMREAD_UNCHANGED), images[i:i + batch]))
-            if mirror:
-                photos = [np.ascontiguousarray(p[:, ::-1]) for p in photos]
-            for r in model.predict(photos, imgsz=imgsz, conf=0.001, iou=nms, max_det=300, classes=[0],
-                                   device=device, half=True, verbose=False):
-                b = r.boxes.xyxyn.cpu().numpy() * scale
+            # one photo pixel in units of `size`; larger photos are shrunk by the model itself
+            k, edge = size[0] / photos[0].shape[1], round(BORDER * max(photos[0].shape[:2]) / imgsz)
+            limit = np.tile(photos[0].shape[1::-1], 2)
+            photos = [add_border(p[:, ::-1] if mirror else p, edge) for p in photos]
+            for r in model.predict(photos, imgsz=imgsz + 2 * BORDER, conf=0.001, iou=nms, max_det=300,
+                                   classes=[0], device=device, verbose=False):
+                b = np.clip(r.boxes.xyxy.cpu().numpy() - edge, 0, limit) * k
                 out.append((mirror_boxes(b, size[0]) if mirror else b, r.boxes.conf.cpu().numpy()))
     return out
 
 
 def ensemble(weights, folders, split="test", mirror=False, nms=0.7, overlap=0.6, device=0):
-    """Score every model alone, then all looks together.
+    """Score every model alone, then with its mirrored look, then all models together.
 
     `folders` holds one prepared dataset per model: the same photos, at the size that model uses.
     """
@@ -122,12 +133,22 @@ def ensemble(weights, folders, split="test", mirror=False, nms=0.7, overlap=0.6,
         raise ValueError("the datasets hold different photos")
     size = np.array(cv2.imread(str(images[0][0])).shape[1::-1])
     truth = [read_labels(p, size) for p in images[0]]
-    looks, result = [], {"split": split, "photos": len(truth), "mirror": mirror, "nms": nms, "overlap": overlap}
+    plain, mirrored = [], []
     for w, files in zip(weights, images):
         model = YOLO(w)
-        for flip in (False, True) if mirror else (False,):
-            looks.append(look(model, files, size, trained_size(model), flip, nms, device=device))
-            if not flip:
-                result[str(w)] = dict(zip(("AP50", "AP50-95"), (round(v, 4) for v in score(looks[-1], truth))))
-    together = score([fuse(x, overlap) for x in zip(*looks)], truth)
-    return result | {"looks": len(looks), "AP50": round(together[0], 4), "AP50-95": round(together[1], 4)}
+        for flip, found in ((False, plain), (True, mirrored))[:1 + mirror]:
+            found.append(look(model, files, size, trained_size(model), flip, nms, device=device))
+
+    def together(*looks):
+        ap50, ap = score([fuse(x, overlap) for x in zip(*looks)] if len(looks) > 1 else looks[0], truth)
+        return {"looks": len(looks), "AP50": round(ap50, 4), "AP50-95": round(ap, 4)}
+
+    result = {"split": split, "photos": len(truth), "nms": nms, "overlap": overlap,
+              "alone": {str(w): together(p) for w, p in zip(weights, plain)}}
+    if mirror:
+        result["mirrored"] = {str(w): together(p, m) for w, p, m in zip(weights, plain, mirrored)}
+    if len(weights) > 1:
+        result["combined"] = together(*plain)
+        if mirror:
+            result["combined_mirrored"] = together(*plain, *mirrored)
+    return result
