@@ -63,6 +63,7 @@ def main(argv=None):
     e.add_argument("--data", type=pathlib.Path, default=pathlib.Path("data/night/data.yaml"))
     e.add_argument("--split", choices=["val", "test"], default="test")
     e.add_argument("--imgsz", type=int, help="picture size, normally the one the model was trained on")
+    e.add_argument("--workers", type=int, default=2, help="photo loading processes, fewer need less memory")
     e.add_argument("--darkest", action="store_true", help="only the three darkest test scenes")
     e.add_argument("--save", type=pathlib.Path, help="write the scores to this JSON file")
 
@@ -136,7 +137,8 @@ def main(argv=None):
     elif a.cmd == "eval":
         from .evaluate import DARKEST, evaluate
 
-        result = evaluate(a.weights, a.data, a.split, a.imgsz, scenes=DARKEST if a.darkest else None)
+        result = evaluate(a.weights, a.data, a.split, a.imgsz, workers=a.workers,
+                          scenes=DARKEST if a.darkest else None)
     elif a.cmd == "compare":
         from .compare import compare
 
