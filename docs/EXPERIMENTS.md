@@ -238,3 +238,42 @@ practice streets.
 same official split: RT-DETR with 92.5% and 55.9%, a baseline in the SA-DETR paper. That is now the
 score to beat. The next model is again chosen on the practice streets only, and every model that is run
 on the official test will be listed here, not just the best one.
+
+## 13. Two models together
+
+A large model (YOLO26l, 640 px, same recipe, last four passes averaged) was trained as a partner for the
+final medium one. Boxes that overlap by more than 0.6 count as the same person and are averaged, surer
+boxes counting more.
+
+The rule was chosen on the practice streets, with versions of both models that never saw those streets.
+The overlap setting hardly matters there: 0.55, 0.65 and 0.75 stay within 0.1 points.
+
+| Practice streets | Looks | AP50 | AP50-95 |
+|---|---|---|---|
+| Medium, 960 px | 1 | 93.1% | 48.5% |
+| Large, 640 px | 1 | 92.5% | 48.1% |
+| Both | 2 | 93.4% | 49.5% |
+| Both, plus mirrored photos | 4 | **93.7%** | **49.8%** |
+
+Official test, everything that was run:
+
+| Official test | Looks | AP50 | AP50-95 |
+|---|---|---|---|
+| Medium, 960 px | 1 | 92.3% | 55.5% |
+| Large, 640 px | 1 | 93.2% | 55.3% |
+| Medium, plus mirrored photos | 2 | 92.6% | 56.0% |
+| Large, plus mirrored photos | 2 | 93.4% | 56.0% |
+| Both models | 2 | 93.3% | 56.6% |
+| Both models, plus mirrored photos | 4 | **93.7%** | **57.1%** |
+| RT-DETR, published | 1 | 92.5% | 55.9% |
+
+Both models together beat the published score. That is two models against one, so it is not an equal
+comparison. With one model and one look, the large model leads on finding people (93.2% against 92.5%),
+and no model of ours reaches 55.9% for exact boxes yet.
+
+These numbers come from `nightwatch ensemble`, which gives the same score as `nightwatch eval` for a
+single model to within 0.1 points (55.48% here against 55.41% for the medium model).
+
+**Next, decided before training it:** one large model at 960 px with the same recipe. Both changes helped
+on their own on the practice streets. It will be run on the official test once and listed here, whatever
+it scores.
