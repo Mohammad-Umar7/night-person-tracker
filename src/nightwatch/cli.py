@@ -45,6 +45,7 @@ def main(argv=None):
     f.add_argument("--epochs", type=int, default=15)
     f.add_argument("--imgsz", type=int, default=640)
     f.add_argument("--batch", type=int, default=16)
+    f.add_argument("--workers", type=int, default=4, help="photo loading processes, fewer need less memory")
     f.add_argument("--name", default="night")
     f.add_argument("--teacher", type=pathlib.Path, help="weights of a photo + thermal model to learn from")
     f.add_argument("--teacher-set", type=pathlib.Path, help="folder made by teacher-set")
@@ -125,7 +126,7 @@ def main(argv=None):
     elif a.cmd == "train":
         from .train import read_overrides, train
 
-        result = train(a.weights, a.data, a.epochs, a.imgsz, a.batch, name=a.name, resume=a.resume,
+        result = train(a.weights, a.data, a.epochs, a.imgsz, a.batch, a.workers, a.name, resume=a.resume,
                        teacher=a.teacher, teacher_set=a.teacher_set, overrides=read_overrides(a.set),
                        keep_passes=a.keep_passes)
     elif a.cmd == "average":

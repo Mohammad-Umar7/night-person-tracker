@@ -6,6 +6,7 @@ import pathlib
 SETTINGS = {
     "optimizer": "AdamW", "lr0": 5e-4, "lrf": 0.05, "cos_lr": True, "warmup_epochs": 1.0,
     "close_mosaic": 3, "hsv_v": 0.6, "hsv_s": 0.5, "scale": 0.5, "seed": 0, "patience": 5,
+    "val": True,
 }
 
 

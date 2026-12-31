@@ -10,8 +10,8 @@ def test_only_four_channel_models_get_the_motion_trainer():
 
 
 def test_settings_keep_their_types():
-    got = read_overrides(["close_mosaic=0", "lr0=1.4e-4", "cos_lr=false"])
-    assert got == {"close_mosaic": 0, "lr0": 1.4e-4, "cos_lr": False}
+    got = read_overrides(["close_mosaic=0", "lr0=1.4e-4", "cos_lr=false", "val=false"])
+    assert got == {"close_mosaic": 0, "lr0": 1.4e-4, "cos_lr": False, "val": False}
     assert isinstance(got["close_mosaic"], int)
 
 
