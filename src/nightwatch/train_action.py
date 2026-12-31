@@ -5,55 +5,72 @@ import pathlib
 import numpy as np
 import torch
 
-from .action import ACTIONS, FRAMES, RATE, SIZE, STORE, hold_out, network, pick_frames, to_tensor
+from .action import ACTIONS, FILMED, SIZE, STORE, freeze, hold_out, network, to_tensor
 
 BACKWARDS = {"Walk": "Walk", "Run": "Run", "Sit": "Stand", "Stand": "Sit"}
 
 
 class Crops(torch.utils.data.Dataset):
-    """Random second of a clip when training, three evenly spread ones when testing."""
+    """One random second of a clip when training, three evenly spread ones when testing.
 
-    def __init__(self, folder, names, training, seed=0):
+    With `frozen`, every item is a made-up second of somebody standing still instead.
+    """
+
+    def __init__(self, folder, names, training, seed=0, frozen=False, still=0.2):
         self.folder, self.names, self.training = pathlib.Path(folder), names, training
         self.index = json.loads((self.folder / "index.json").read_text())
-        self.rng = np.random.default_rng(seed)
+        self.rng, self.seed = np.random.default_rng(seed), seed
+        self.frozen, self.still = frozen, still
 
     def __len__(self):
         return len(self.names)
 
     def __getitem__(self, i):
         name = self.names[i]
-        clip, info = np.load(self.folder / f"{name}.npy", mmap_mode="r"), self.index[name]
-        room = max(len(clip) - FRAMES * info["fps"] / RATE, 0)
-        label = ACTIONS.index(info["action"])
+        pieces, label = np.load(self.folder / f"{name}.npy", mmap_mode="r"), self.index[name]["action"]
         if not self.training:
+            spread = [pieces[k] for k in np.rint(np.linspace(0, len(pieces) - 1, 3)).astype(int)]
+            if self.frozen:
+                fixed = np.random.default_rng((self.seed, i))  # the same test every time
+                return torch.stack([to_tensor(freeze(p[0], fixed)) for p in spread]), ACTIONS.index("Still")
             m = (STORE - SIZE) // 2
-            parts = [clip[pick_frames(len(clip), info["fps"], s)][:, m:m + SIZE, m:m + SIZE]
-                     for s in (0, room / 2, room)]
-            return torch.stack([to_tensor(p) for p in parts]), label
+            return torch.stack([to_tensor(p[:, m:m + SIZE, m:m + SIZE]) for p in spread]), ACTIONS.index(label)
         r = self.rng
-        x, y = r.integers(0, STORE - SIZE + 1, 2)
-        part = clip[pick_frames(len(clip), info["fps"], r.uniform(0, room))][:, y:y + SIZE, x:x + SIZE]
+        piece = pieces[r.integers(len(pieces))]
+        if r.random() < self.still:
+            part, label = freeze(piece[r.integers(len(piece))], r), "Still"
+        else:
+            x, y = r.integers(0, STORE - SIZE + 1, 2)
+            part = piece[:, y:y + SIZE, x:x + SIZE]
+            if r.random() < 0.3:
+                # played backwards, sitting down looks like getting up: the order of frames must matter
+                part, label = part[::-1], BACKWARDS[label]
         if r.random() < 0.5:
             part = part[:, :, ::-1]
-        if r.random() < 0.3:
-            # played backwards, sitting down looks like getting up: the order of frames must matter
-            part, label = part[::-1], ACTIONS.index(BACKWARDS[info["action"]])
         light = np.clip(part * r.uniform(0.6, 1.4) + r.uniform(-15, 15), 0, 255).astype(np.uint8)
-        return to_tensor(light), label
+        return to_tensor(light), ACTIONS.index(label)
 
 
 @torch.no_grad()
 def score(net, folder, names, device="cuda"):
-    """Share of clips named correctly, and a table of true against predicted actions."""
+    """Table of true against predicted actions, for the filmed clips and made-up still ones."""
     net.eval()
     table = np.zeros((len(ACTIONS), len(ACTIONS)), int)
-    for x, y in torch.utils.data.DataLoader(Crops(folder, names, False), batch_size=4):
+    both = torch.utils.data.ConcatDataset([Crops(folder, names, False), Crops(folder, names, False, frozen=True)])
+    for x, y in torch.utils.data.DataLoader(both, batch_size=4):
         with torch.autocast(device, enabled=device == "cuda"):
             p = net(x.flatten(0, 1).to(device)).float().softmax(1).view(len(x), 3, -1).mean(1)
         for a, b in zip(y.tolist(), p.argmax(1).tolist()):
             table[a, b] += 1
-    return table.trace() / table.sum(), table
+    return table
+
+
+def summary(table):
+    """`filmed`: share of real clips named correctly. `balanced`: every action counts the same."""
+    table, n = np.asarray(table), len(FILMED)
+    rows = [table[k, k] / table[k].sum() for k in range(len(table)) if table[k].sum()]
+    return {"filmed": round(float(table[:n].trace() / max(table[:n].sum(), 1)), 4),
+            "balanced": round(float(np.mean(rows)), 4)}
 
 
 def train(folder, out, epochs=20, batch=16, lr=3e-4, device="cuda", seed=0):
@@ -78,11 +95,13 @@ def train(folder, out, epochs=20, batch=16, lr=3e-4, device="cuda", seed=0):
             scaler.step(opt)
             scaler.update()
             plan.step()
-        right, table = score(net, folder, val, device)
-        history.append(round(float(right), 4))
-        print(f"pass {epoch + 1}/{epochs}  loss {loss.item():.2f}  held-out clips right {right:.1%}", flush=True)
-        if right > best:
-            best, best_table = right, table
+        table = score(net, folder, val, device)
+        right = summary(table)
+        history.append(right)
+        print(f"pass {epoch + 1}/{epochs}  loss {loss.item():.2f}  held-out clips right {right['filmed']:.1%}, "
+              f"every action equal {right['balanced']:.1%}", flush=True)
+        if right["balanced"] > best:
+            best, best_table = right["balanced"], table
             torch.save({"model": net.state_dict(), "actions": ACTIONS}, out)
-    return {"train_clips": len(fit), "val_clips": len(val), "best": round(float(best), 4),
+    return {"train_clips": len(fit), "val_clips": len(val), **summary(best_table), "actions": ACTIONS,
             "table": best_table.tolist(), "history": history}
